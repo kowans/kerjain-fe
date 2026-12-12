@@ -99,10 +99,13 @@ function namaNilai(v: string): string {
 
 // ringkasan isi meta supaya mudah dibaca (bukan JSON mentah)
 export function ringkas(it: {
+  action?: string;
   meta?: Record<string, unknown> | null;
 }): string {
   const m = it.meta ?? {};
   const bagian: string[] = [];
+  if (it.action === "access.denied")
+    return "mencoba membuka data yang bukan haknya";
   if (typeof m.title === "string") bagian.push(`"${m.title}"`);
   if (typeof m.name === "string") bagian.push(`"${m.name}"`);
   if (typeof m.from === "string" && typeof m.to === "string")
@@ -116,6 +119,7 @@ export function ringkas(it: {
   if (m.inviteRotated === true) bagian.push("kode undangan diganti");
   if (m.by === "self") bagian.push("keluar sendiri");
   if (m.by === "owner") bagian.push("dikeluarkan Ketua");
-  if (typeof m.path === "string") bagian.push(m.path);
+  // path API dan ID mentah (meta.path, meta.to berisi UUID, dst.) sengaja
+  // tidak ditampilkan: itu catatan teknis server, bukan untuk dibaca anggota
   return bagian.join(" · ");
 }
