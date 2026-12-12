@@ -1,11 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { api, ApiError, setToken } from "@/lib/api";
+import { api, getToken, setToken } from "@/lib/api";
+import { pesanError } from "@/lib/helpers";
 import type { AuthResponse } from "@/lib/types";
 import Logo from "@/components/Logo";
+import { Pesan } from "@/components/Status";
 
 export default function MasukPage() {
   const router = useRouter();
@@ -13,6 +15,12 @@ export default function MasukPage() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [lihatPassword, setLihatPassword] = useState(false);
+
+  // sudah login: langsung ke daftar organisasi
+  useEffect(() => {
+    if (getToken()) router.replace("/orgs");
+  }, [router]);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -26,7 +34,7 @@ export default function MasukPage() {
       setToken(res.token);
       router.push("/orgs");
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Terjadi kesalahan.");
+      setError(pesanError(err));
     } finally {
       setLoading(false);
     }
@@ -36,13 +44,15 @@ export default function MasukPage() {
     <main className="grid min-h-screen lg:grid-cols-2">
       {/* panel merek, hanya di layar lebar */}
       <aside className="hidden flex-col justify-between bg-[var(--wine)] p-12 text-white lg:flex">
-        <Logo inverted className="text-5xl" />
+        <Link href="/" className="w-fit no-underline" aria-label="Kerjain, ke beranda">
+          <Logo inverted className="text-5xl" />
+        </Link>
         <div className="space-y-4">
           <h2 className="max-w-md text-3xl font-extrabold leading-tight text-white">
-            Task board untuk organisasi dan kepanitiaan.
+            Kerjaan panitia rapi, deadline nggak bikin panik.
           </h2>
           <p className="max-w-md text-[var(--aloe)]">
-            Bagi tugas, pantau progres, dan jaga acara tetap sesuai jadwal.
+            Bagi tugas, pantau progres, dan kawal acaramu sampai hari H.
           </p>
         </div>
       </aside>
@@ -50,14 +60,14 @@ export default function MasukPage() {
       {/* form */}
       <section className="flex items-center justify-center p-6">
         <div className="w-full max-w-sm space-y-8">
-          <div className="lg:hidden">
+          <Link href="/" className="inline-block no-underline lg:hidden" aria-label="Kerjain, ke beranda">
             <Logo className="text-4xl" />
-          </div>
+          </Link>
 
           <div className="space-y-1">
             <h1 className="text-3xl font-extrabold">Masuk</h1>
             <p className="text-sm text-[var(--mute)]">
-              Lanjutkan ke organisasimu.
+              Senang lihat kamu lagi. Masuk untuk lanjut ke papan tugasmu.
             </p>
           </div>
 
@@ -82,39 +92,42 @@ export default function MasukPage() {
               <label htmlFor="password" className="text-sm font-medium">
                 Password
               </label>
-              <input
-                id="password"
-                type="password"
-                autoComplete="current-password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="w-full"
-                required
-              />
+              <div className="relative">
+                <input
+                  id="password"
+                  type={lihatPassword ? "text" : "password"}
+                  autoComplete="current-password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className="w-full pr-20"
+                  required
+                />
+                <button
+                  type="button"
+                  onClick={() => setLihatPassword((v) => !v)}
+                  className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded-md px-2 py-1 text-xs font-semibold text-[var(--mute)] hover:bg-[var(--soft)]"
+                  aria-pressed={lihatPassword}
+                >
+                  {lihatPassword ? "Sembunyikan" : "Lihat"}
+                </button>
+              </div>
             </div>
 
-            {error && (
-              <p
-                role="alert"
-                className="rounded-lg border border-[#e7b4b8] bg-[#fbe9ea] px-4 py-2 text-sm font-medium text-[#a3262f]"
-              >
-                {error}
-              </p>
-            )}
+            {error && <Pesan jenis="error">{error}</Pesan>}
 
             <button
               type="submit"
               disabled={loading}
               className="btn h-11 w-full disabled:opacity-50"
             >
-              {loading ? "Memproses..." : "Masuk"}
+              {loading ? "Sebentar..." : "Masuk"}
             </button>
           </form>
 
           <p className="text-sm text-[var(--mute)]">
             Belum punya akun?{" "}
             <Link href="/daftar" className="font-semibold">
-              Daftar
+              Daftar dulu, gratis
             </Link>
           </p>
         </div>

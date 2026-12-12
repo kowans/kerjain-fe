@@ -8,6 +8,8 @@ import { toApiError } from "@/lib/helpers";
 import type { LeaderboardResponse } from "@/lib/types";
 import TidakDitemukan from "@/components/TidakDitemukan";
 import Avatar from "@/components/Avatar";
+import { Kosong, KotakError, Memuat } from "@/components/Status";
+import { useMe } from "@/lib/useMe";
 
 type Period = "week" | "all";
 
@@ -25,6 +27,8 @@ export default function LeaderboardPage() {
   const [data, setData] = useState<LeaderboardResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<ApiError | null>(null);
+  const [ulang, setUlang] = useState(0);
+  const { me } = useMe(slug);
 
   useEffect(() => {
     let batal = false;
@@ -48,7 +52,7 @@ export default function LeaderboardPage() {
     return () => {
       batal = true;
     };
-  }, [slug, period]);
+  }, [slug, period, ulang]);
 
   if (error?.status === 404) return <TidakDitemukan />;
 
@@ -58,8 +62,14 @@ export default function LeaderboardPage() {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-3xl font-extrabold">Leaderboard</h1>
-        <div className="flex gap-2">
+        <div className="space-y-1">
+          <h1 className="text-3xl font-extrabold">Leaderboard</h1>
+          <p className="text-sm text-[var(--mute)]">
+            XP didapat dari tugas yang beres (S 10, M 25, L 50), ditambah
+            bonus kalau selesai lebih awal, membantu teman, atau me-review.
+          </p>
+        </div>
+        <div className="flex gap-2" role="group" aria-label="Periode">
           {(["week", "all"] as Period[]).map((p) => (
             <button
               key={p}
@@ -73,21 +83,34 @@ export default function LeaderboardPage() {
         </div>
       </div>
 
-      {loading && <p className="text-[var(--mute)]">Memuat...</p>}
-      {error && <p className="text-[#a3262f]">{error.message}</p>}
-
-      {!loading && data && data.entries.length === 0 && (
-        <p className="text-sm text-[var(--mute)]">Belum ada anggota.</p>
+      {loading && !data && <Memuat />}
+      {error && (
+        <KotakError pesan={error.message} onRetry={() => setUlang((n) => n + 1)} />
       )}
 
-      <ol className="space-y-3">
+      {!loading && data && data.entries.length === 0 && (
+        <Kosong
+          judul="Papan skor masih kosong"
+          isi="Begitu ada tugas yang beres, peringkatnya langsung muncul di sini."
+        />
+      )}
+
+      <ol
+        className={`space-y-3 transition-opacity ${
+          loading && data ? "opacity-50" : ""
+        }`}
+        aria-busy={loading}
+      >
         {data?.entries.map((e) => (
           <li key={e.user.id}>
             <Link
               href={`/o/${slug}/members/${e.user.id}`}
-              className="card flex items-center gap-4 p-4 text-[var(--ink)] no-underline transition-colors hover:border-[var(--ink)]"
+              className={`card flex items-center gap-4 p-4 text-[var(--ink)] no-underline transition-colors hover:border-[var(--ink)] ${
+                e.user.id === me?.user.id ? "border-2 border-[var(--apricot)]" : ""
+              }`}
             >
               <span
+                aria-label={`Peringkat ${e.rank}`}
                 className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-extrabold ${warnaRank(
                   e.rank
                 )}`}
@@ -101,7 +124,12 @@ export default function LeaderboardPage() {
               />
               <div className="min-w-0 flex-1 space-y-1.5">
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                  <span className="font-semibold">{e.user.displayName}</span>
+                  <span className="font-semibold">
+                    {e.user.displayName}
+                    {e.user.id === me?.user.id && (
+                      <span className="font-normal text-[var(--mute)]"> (kamu)</span>
+                    )}
+                  </span>
                   <span className="chip">{e.level}</span>
                 </div>
                 <div
@@ -114,7 +142,9 @@ export default function LeaderboardPage() {
                   />
                 </div>
                 <p className="text-xs text-[var(--mute)]">
-                  {e.tasksDone} tugas beres
+                  {e.tasksDone > 0
+                    ? `${e.tasksDone} tugas beres`
+                    : "Belum ada tugas yang beres"}
                 </p>
               </div>
               <span className="whitespace-nowrap font-[family-name:var(--font-display)] text-lg font-extrabold">

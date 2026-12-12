@@ -5,6 +5,7 @@ import { useParams } from "next/navigation";
 import { api } from "@/lib/api";
 import { formatWaktu, ROLE_LABEL, toApiError } from "@/lib/helpers";
 import type { InspectorResponse } from "@/lib/types";
+import { Memuat, Pesan } from "@/components/Status";
 
 export default function InspectorPage() {
   const { slug } = useParams<{ slug: string }>();
@@ -23,7 +24,7 @@ export default function InspectorPage() {
       const e = toApiError(err);
       setPesan(
         e.status === 404
-          ? "Inspector tidak tersedia: mode demo belum menyala di server (DEMO_MODE=true), atau organisasi ini bukan milikmu."
+          ? "Halaman ini cuma aktif saat server berjalan dalam mode demo (DEMO_MODE=true). Bisa juga karena kamu bukan anggota organisasi ini."
           : e.message
       );
     } finally {
@@ -41,8 +42,9 @@ export default function InspectorPage() {
         <div className="space-y-1">
           <h1 className="text-3xl font-extrabold">Isolation Inspector</h1>
           <p className="text-sm text-[var(--mute)]">
-            Bukti bahwa database membatasi data per tenant (Row Level
-            Security).
+            Halaman demo untuk membuktikan data tiap organisasi terpisah.
+            Database (lewat Row Level Security) hanya memperlihatkan baris
+            milik organisasi yang sedang kamu buka.
           </p>
         </div>
         <button
@@ -50,21 +52,18 @@ export default function InspectorPage() {
           disabled={loading}
           className="btn btn-outline disabled:opacity-50"
         >
-          {loading ? "Memuat..." : "Muat ulang"}
+          {loading ? "Mengecek..." : "Cek ulang"}
         </button>
       </div>
 
-      {pesan && (
-        <p className="rounded-lg border border-[#d9bfb2] bg-[#f5ebe6] px-4 py-3 text-sm">
-          {pesan}
-        </p>
-      )}
+      {loading && !data && <Memuat />}
+      {pesan && <Pesan jenis="info">{pesan}</Pesan>}
 
       {data && (
         <>
           <section className="card space-y-2 text-sm">
             <h2 className="font-[family-name:var(--font-body)] text-lg font-bold">
-              Sesi saat ini
+              Kamu sedang dilihat sebagai
             </h2>
             <p>
               Organisasi: <b>{data.org.name}</b>
@@ -93,7 +92,7 @@ export default function InspectorPage() {
 
           <section className="card space-y-5">
             <h2 className="font-[family-name:var(--font-body)] text-lg font-bold">
-              Baris yang terlihat vs total di database
+              Data yang kelihatan dibanding total di database
             </h2>
             {data.tables.map((t) => {
               const tersembunyi = Math.max(0, t.totalInDb - t.visible);
@@ -117,8 +116,9 @@ export default function InspectorPage() {
                     />
                   </div>
                   <p className="text-xs text-[var(--mute)]">
-                    {tersembunyi} baris milik tenant lain disembunyikan oleh
-                    RLS.
+                    {tersembunyi > 0
+                      ? `${tersembunyi} baris milik organisasi lain disembunyikan.`
+                      : "Tidak ada baris milik organisasi lain di tabel ini."}
                   </p>
                 </div>
               );
@@ -127,7 +127,7 @@ export default function InspectorPage() {
 
           <section className="card space-y-2 text-sm">
             <h2 className="font-[family-name:var(--font-body)] text-lg font-bold">
-              Percobaan akses terakhir yang ditolak
+              Percobaan akses ditolak terakhir
             </h2>
             {data.lastDenied ? (
               <>
@@ -141,7 +141,7 @@ export default function InspectorPage() {
               </>
             ) : (
               <p className="text-xs text-[var(--mute)]">
-                Belum ada percobaan akses yang ditolak.
+                Belum ada yang mencoba membuka data organisasi lain.
               </p>
             )}
           </section>

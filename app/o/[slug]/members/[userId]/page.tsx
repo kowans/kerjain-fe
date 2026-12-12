@@ -8,12 +8,14 @@ import { ROLE_LABEL, toApiError } from "@/lib/helpers";
 import type { MemberProfile } from "@/lib/types";
 import TidakDitemukan from "@/components/TidakDitemukan";
 import Avatar from "@/components/Avatar";
+import { KotakError, Memuat } from "@/components/Status";
 
 export default function ProfilPage() {
   const { slug, userId } = useParams<{ slug: string; userId: string }>();
   const [data, setData] = useState<MemberProfile | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<ApiError | null>(null);
+  const [ulang, setUlang] = useState(0);
 
   useEffect(() => {
     let batal = false;
@@ -37,11 +39,14 @@ export default function ProfilPage() {
     return () => {
       batal = true;
     };
-  }, [slug, userId]);
+  }, [slug, userId, ulang]);
 
-  if (loading) return <p className="text-[var(--mute)]">Memuat...</p>;
+  if (loading) return <Memuat />;
   if (error?.status === 404) return <TidakDitemukan />;
-  if (error) return <p className="text-[#a3262f]">{error.message}</p>;
+  if (error)
+    return (
+      <KotakError pesan={error.message} onRetry={() => setUlang((n) => n + 1)} />
+    );
   if (!data) return null;
 
   const { level, xp } = data;
@@ -55,9 +60,12 @@ export default function ProfilPage() {
 
   const stats = [
     { label: "Beres minggu ini", value: String(data.stats.doneThisWeek) },
-    { label: "Dicolek minggu ini", value: String(data.stats.nudgedThisWeek) },
-    { label: "Tugas aktif", value: String(data.stats.activeTasks) },
-    { label: "Streak", value: `${data.streakDays} hari` },
+    { label: "Dicolek minggu ini", value: `${data.stats.nudgedThisWeek}×` },
+    { label: "Tugas yang dipegang", value: String(data.stats.activeTasks) },
+    {
+      label: "Streak beres beruntun",
+      value: data.streakDays > 0 ? `${data.streakDays} hari` : "Belum ada",
+    },
   ];
 
   return (
@@ -89,7 +97,7 @@ export default function ProfilPage() {
       <section className="card space-y-4">
         <div className="flex items-end justify-between gap-4">
           <div>
-            <p className="text-sm text-[var(--mute)]">Level</p>
+            <p className="text-sm text-[var(--mute)]">Level sekarang</p>
             <p className="font-[family-name:var(--font-display)] text-2xl font-extrabold">
               {level.name}
             </p>
@@ -120,7 +128,7 @@ export default function ProfilPage() {
         <p className="text-xs text-[var(--mute)]">
           {level.nextName && level.nextMin !== null
             ? `${Math.max(0, level.nextMin - xp.total)} XP lagi menuju ${level.nextName}`
-            : "Level tertinggi"}
+            : "Sudah di level tertinggi. Keren!"}
         </p>
       </section>
 
@@ -141,7 +149,9 @@ export default function ProfilPage() {
         </h2>
         {data.badges.length === 0 ? (
           <p className="text-sm text-[var(--mute)]">
-            Belum ada badge. Fitur badge hanya aktif di paket tertentu.
+            Belum ada badge yang terbuka. Badge didapat dari kebiasaan baik,
+            misalnya rajin bantu teman atau beres sebelum deadline (tersedia
+            di paket Pro dan Kampus).
           </p>
         ) : (
           <ul className="flex flex-wrap gap-2">

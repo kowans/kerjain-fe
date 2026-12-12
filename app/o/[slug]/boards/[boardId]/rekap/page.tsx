@@ -4,7 +4,8 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { api, type ApiError } from "@/lib/api";
-import { toApiError } from "@/lib/helpers";
+import { formatTanggal, toApiError } from "@/lib/helpers";
+import { Kosong, KotakError, Memuat, Pesan } from "@/components/Status";
 import type { RecapResponse } from "@/lib/types";
 import TidakDitemukan from "@/components/TidakDitemukan";
 import Avatar from "@/components/Avatar";
@@ -14,6 +15,7 @@ export default function RekapPage() {
   const [data, setData] = useState<RecapResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<ApiError | null>(null);
+  const [ulang, setUlang] = useState(0);
 
   useEffect(() => {
     let batal = false;
@@ -37,22 +39,22 @@ export default function RekapPage() {
     return () => {
       batal = true;
     };
-  }, [slug, boardId]);
+  }, [slug, boardId, ulang]);
 
-  if (loading) return <p className="text-[var(--mute)]">Memuat...</p>;
+  if (loading) return <Memuat teks="Menyusun rekap..." />;
   if (error?.status === 404) return <TidakDitemukan />;
 
   if (error?.code === "FEATURE_NOT_IN_PLAN") {
     return (
       <div className="space-y-6">
         <h1 className="text-3xl font-extrabold">Rekap acara</h1>
-        <p className="rounded-lg border border-[#d9bfb2] bg-[#f5ebe6] px-4 py-3 text-sm">
-          Rekap acara tidak termasuk paket organisasi ini. Upgrade di{" "}
+        <Pesan jenis="info">
+          Rekap acara ada di paket Kampus. Ketua bisa naik paket lewat{" "}
           <Link href={`/o/${slug}/settings`} className="font-semibold">
             Pengaturan
           </Link>
           .
-        </p>
+        </Pesan>
       </div>
     );
   }
@@ -67,14 +69,18 @@ export default function RekapPage() {
           ← Kembali ke papan
         </Link>
         <h1 className="text-3xl font-extrabold">Rekap acara</h1>
-        <p className="rounded-lg border border-[#d9bfb2] bg-[#f5ebe6] px-4 py-3 text-sm">
-          {error.message}
-        </p>
+        <Pesan jenis="info">
+          Rekapnya belum bisa dibuka. Rekap baru muncul setelah hari H lewat
+          atau setelah board diarsipkan.
+        </Pesan>
       </div>
     );
   }
 
-  if (error) return <p className="text-[#a3262f]">{error.message}</p>;
+  if (error)
+    return (
+      <KotakError pesan={error.message} onRetry={() => setUlang((n) => n + 1)} />
+    );
   if (!data) return null;
 
   const { board, totals } = data;
@@ -99,7 +105,7 @@ export default function RekapPage() {
         {board.eventName && (
           <p className="text-sm text-[var(--mute)]">
             {board.eventName}
-            {board.eventDate && ` · ${board.eventDate}`}
+            {board.eventDate && ` · ${formatTanggal(board.eventDate)}`}
           </p>
         )}
       </div>
@@ -110,10 +116,13 @@ export default function RekapPage() {
             <p className="text-sm text-[var(--mute)]">Tugas beres</p>
             <p className="font-[family-name:var(--font-display)] text-2xl font-extrabold">
               {totals.tasksDone} dari {totals.tasksTotal}
+              <span className="ml-2 font-[family-name:var(--font-body)] text-sm font-semibold text-[var(--mute)]">
+                ({Math.round(persen)}%)
+              </span>
             </p>
           </div>
           <div className="text-right">
-            <p className="text-sm text-[var(--mute)]">Total XP</p>
+            <p className="text-sm text-[var(--mute)]">XP terkumpul</p>
             <p className="font-[family-name:var(--font-display)] text-2xl font-extrabold">
               {totals.xp} XP
             </p>
@@ -135,11 +144,17 @@ export default function RekapPage() {
       </section>
 
       {anggota.length === 0 && (
-        <p className="text-sm text-[var(--mute)]">
-          Belum ada anggota yang menyelesaikan tugas di board ini.
-        </p>
+        <Kosong
+          judul="Belum ada kontribusi tercatat"
+          isi="Belum ada anggota yang menyelesaikan tugas di board ini."
+        />
       )}
 
+      {anggota.length > 0 && (
+        <h2 className="font-[family-name:var(--font-body)] text-lg font-bold">
+          Kontribusi per anggota
+        </h2>
+      )}
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
         {anggota.map((m) => (
           <div key={m.user.id} className="card space-y-4">
@@ -163,7 +178,7 @@ export default function RekapPage() {
                 </p>
               </div>
               <div>
-                <p className="text-xs text-[var(--mute)]">XP</p>
+                <p className="text-xs text-[var(--mute)]">XP dari acara ini</p>
                 <p className="font-[family-name:var(--font-display)] text-xl font-extrabold">
                   {m.xp}
                 </p>
@@ -177,7 +192,7 @@ export default function RekapPage() {
                 </span>
               ) : (
                 <span className="text-xs text-[var(--mute)]">
-                  Belum punya badge.
+                  Belum dapat badge.
                 </span>
               )}
             </div>

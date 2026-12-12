@@ -1,7 +1,7 @@
 import Link from "next/link";
 
 export default function TidakDitemukan({
-  pesan = "Halaman atau data yang kamu cari tidak ada, atau kamu tidak punya akses ke sana.",
+  pesan = "Mungkin link-nya salah ketik, datanya sudah dihapus, atau kamu memang belum jadi anggota di sini.",
 }: {
   pesan?: string;
 }) {
@@ -10,10 +10,10 @@ export default function TidakDitemukan({
       <p className="font-[family-name:var(--font-display)] text-7xl font-extrabold text-[var(--wine)]">
         404
       </p>
-      <h1 className="text-2xl font-extrabold">Tidak ditemukan</h1>
+      <h1 className="text-2xl font-extrabold">Halaman ini nggak ketemu</h1>
       <p className="text-sm text-[var(--mute)]">{pesan}</p>
       <Link href="/orgs" className="btn">
-        Kembali ke daftar organisasi
+        Balik ke daftar organisasi
       </Link>
     </div>
   );

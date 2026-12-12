@@ -56,7 +56,7 @@ export async function api<T = unknown>(
       body: body !== undefined ? JSON.stringify(body) : undefined,
     });
   } catch {
-    throw new ApiError(0, "NETWORK", "Tidak bisa terhubung ke server.");
+    throw new ApiError(0, "NETWORK", "Server belum bisa dihubungi. Cek koneksi internetmu, lalu coba lagi.");
   }
 
   // 204 = sukses tanpa body
@@ -74,7 +74,7 @@ export async function api<T = unknown>(
     throw new ApiError(
       res.status,
       err?.code ?? "INTERNAL",
-      err?.message ?? "Terjadi kesalahan.",
+      err?.message ?? "Ada yang tidak beres. Coba lagi sebentar, ya.",
       err?.details
     );
   }

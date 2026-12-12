@@ -10,6 +10,7 @@ import type { Features, Plan, SettingsResponse } from "@/lib/types";
 import TidakDitemukan from "@/components/TidakDitemukan";
 import { useConfirm } from "@/components/useConfirm";
 import { salinTeks } from "@/lib/clipboard";
+import { KotakError, Memuat, Pesan } from "@/components/Status";
 
 const FITUR_LABEL: Record<keyof Features, string> = {
   radar: "Workload Radar",
@@ -51,7 +52,7 @@ function Pemakaian({
         <span className="flex items-center gap-2">
           {penuh && <span className="chip chip-hot">Penuh</span>}
           <span className="font-semibold">
-            {limit === null ? `${used} (tanpa batas)` : `${used} dari ${limit}`}
+            {limit === null ? `${used}, tanpa batas` : `${used} dari ${limit}`}
           </span>
         </span>
       </div>
@@ -134,16 +135,16 @@ export default function SettingsPage() {
         body: { name: nama.trim() },
       });
       await load();
-      return "Nama organisasi disimpan.";
+      return "Nama organisasi sudah diganti.";
     });
   }
 
   async function putarKode() {
     const ya = await confirm(
-      "Kode lama tidak bisa dipakai lagi setelah kode baru dibuat.",
+      "Kode yang sekarang langsung tidak berlaku. Anggota yang sudah gabung aman, tapi yang belum sempat gabung perlu dikirimi kode baru.",
       {
-        title: "Buat kode undangan baru?",
-        confirmLabel: "Buat",
+        title: "Ganti kode undangan?",
+        confirmLabel: "Ganti kode",
       }
     );
     if (!ya) return;
@@ -153,11 +154,21 @@ export default function SettingsPage() {
         body: { rotateInviteCode: true },
       });
       await load();
-      return "Kode undangan baru dibuat.";
+      return "Kode undangan sudah diganti. Jangan lupa bagikan yang baru, ya.";
     });
   }
 
-  function gantiPlan() {
+  async function gantiPlan() {
+    if (!data) return;
+    const urutan: Plan[] = ["free", "pro", "kampus"];
+    const turun = urutan.indexOf(planBaru) < urutan.indexOf(data.plan.name);
+    if (turun) {
+      const ya = await confirm(
+        `Beberapa fitur bakal tidak bisa dipakai lagi setelah turun ke ${labelPlan(planBaru)}. Kalau jumlah board aktif atau anggota melebihi kuota paket baru, perubahan ini akan ditolak.`,
+        { title: `Turun ke paket ${labelPlan(planBaru)}?`, confirmLabel: "Ya, ganti paket" }
+      );
+      if (!ya) return;
+    }
     aksi("plan", async () => {
       const res = await api<SettingsResponse>(`/o/${slug}/plan`, {
         method: "PUT",
@@ -166,7 +177,7 @@ export default function SettingsPage() {
       setData(res);
       setNama(res.org.name);
       setPlanBaru(res.plan.name);
-      return `Paket sekarang: ${labelPlan(res.plan.name)}.`;
+      return `Beres, sekarang organisasimu pakai paket ${labelPlan(res.plan.name)}.`;
     });
   }
 
@@ -174,15 +185,25 @@ export default function SettingsPage() {
     setMsg("");
     setActionError("");
     if (await salinTeks(kode)) {
-      setMsg("Kode undangan disalin.");
+      setTersalin(true);
+      setTimeout(() => setTersalin(false), 1600);
     } else {
-      setActionError("Gagal menyalin, salin manual saja.");
+      setActionError("Gagal menyalin otomatis. Salin kodenya manual saja, ya.");
     }
   }
 
-  if (loading) return <p className="text-[var(--mute)]">Memuat...</p>;
+  if (loading) return <Memuat />;
   if (error?.status === 404) return <TidakDitemukan />;
-  if (error) return <p className="text-[#a3262f]">{error.message}</p>;
+  if (error)
+    return (
+      <KotakError
+        pesan={error.message}
+        onRetry={() => {
+          setLoading(true);
+          load();
+        }}
+      />
+    );
   if (!data) return null;
 
   return (
@@ -190,25 +211,20 @@ export default function SettingsPage() {
       <h1 className="text-3xl font-extrabold">Pengaturan</h1>
 
       {msg && (
-        <p
-          role="status"
-          className="rounded-lg border border-[var(--calliste)] bg-[var(--soft)] px-4 py-2 text-sm font-medium text-[var(--ok-text)]"
-        >
+        <Pesan jenis="ok" onTutup={() => setMsg("")}>
           {msg}
-        </p>
+        </Pesan>
       )}
       {actionError && (
-        <p
-          role="alert"
-          className="rounded-lg border border-[#e7b4b8] bg-[#fbe9ea] px-4 py-2 text-sm font-medium text-[#a3262f]"
-        >
+        <Pesan jenis="error" onTutup={() => setActionError("")}>
           {actionError}
-        </p>
+        </Pesan>
       )}
 
       {!isOwner && (
         <p className="text-sm text-[var(--mute)]">
-          Hanya Ketua yang bisa mengubah nama, kode undangan, dan paket.
+          Nama organisasi, kode undangan, dan paket hanya bisa diubah oleh
+          Ketua. Kamu tetap bisa melihat semuanya di sini.
         </p>
       )}
 
@@ -221,10 +237,17 @@ export default function SettingsPage() {
           <span className="chip">{labelPlan(data.plan.name)}</span>
         </div>
         <p className="text-sm text-[var(--mute)]">
-          Alamat: <span className="font-mono">/o/{data.org.slug}</span>
+          Alamat: <span className="font-mono">/o/{data.org.slug}</span>{" "}
+          (tidak bisa diganti)
         </p>
         {isOwner ? (
-          <div className="flex flex-wrap items-center gap-2">
+          <form
+            className="flex flex-wrap items-center gap-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (nama.trim() && nama.trim() !== data.org.name) simpanNama();
+            }}
+          >
             <input
               type="text"
               value={nama}
@@ -233,7 +256,7 @@ export default function SettingsPage() {
               className="h-10 min-w-[240px] text-sm"
             />
             <button
-              onClick={simpanNama}
+              type="submit"
               disabled={
                 busy === "nama" || !nama.trim() || nama.trim() === data.org.name
               }
@@ -241,16 +264,16 @@ export default function SettingsPage() {
             >
               {busy === "nama" ? "Menyimpan..." : "Simpan nama"}
             </button>
-          </div>
+          </form>
         ) : (
           <p className="font-semibold">{data.org.name}</p>
         )}
         <p className="text-xs text-[var(--mute)]">
-          Role anggota diatur di{" "}
+          Mau atur role anggota? Buka{" "}
           <Link href={`/o/${slug}/members`} className="font-semibold">
             Anggota
           </Link>
-          , dan tanggal acara diatur per board di{" "}
+          . Tanggal acara diatur di masing-masing{" "}
           <Link href={`/o/${slug}/boards`} className="font-semibold">
             Board
           </Link>
@@ -272,7 +295,7 @@ export default function SettingsPage() {
               onClick={() => salinKode(data.org.inviteCode!)}
               className="btn btn-outline btn-sm"
             >
-              {tersalin ? "Tersalin" : "Salin"}
+              {tersalin ? "Tersalin ✓" : "Salin kode"}
             </button>
             {isOwner && (
               <button
@@ -280,13 +303,13 @@ export default function SettingsPage() {
                 disabled={busy === "kode"}
                 className="btn btn-ghost btn-sm disabled:opacity-50"
               >
-                Buat kode baru
+                Ganti kode
               </button>
             )}
           </div>
           <p className="text-xs text-[var(--mute)]">
-            Bagikan kode ini ke anggota baru. Mereka bergabung lewat halaman
-            Pilih organisasi.
+            Kirim kode ini ke grup panitia. Anggota baru tinggal daftar, lalu
+            masukkan kodenya di halaman daftar organisasi.
           </p>
         </section>
       )}
@@ -294,7 +317,7 @@ export default function SettingsPage() {
       {/* pemakaian kuota */}
       <section className="card space-y-4">
         <h2 className="font-[family-name:var(--font-body)] text-lg font-bold">
-          Pemakaian
+          Kuota terpakai
         </h2>
         <div className="space-y-4">
           <Pemakaian
@@ -309,7 +332,7 @@ export default function SettingsPage() {
           />
         </div>
         <p className="text-sm text-[var(--mute)]">
-          Activity log disimpan{" "}
+          Log aktivitas disimpan selama{" "}
           <span className="font-semibold text-[var(--ink)]">
             {data.plan.logDays} hari
           </span>
@@ -351,7 +374,7 @@ export default function SettingsPage() {
         {isOwner && (
           <div className="flex flex-wrap items-center gap-2 border-t border-[var(--line)] pt-4">
             <label htmlFor="ganti-paket" className="text-sm font-medium">
-              Ganti paket (simulasi, tanpa bayar):
+              Ganti paket (simulasi, tidak ada pembayaran):
             </label>
             <select
               id="ganti-paket"
@@ -370,7 +393,7 @@ export default function SettingsPage() {
               disabled={busy === "plan" || planBaru === data.plan.name}
               className="btn disabled:opacity-50"
             >
-              {busy === "plan" ? "Memproses..." : "Terapkan"}
+              {busy === "plan" ? "Lagi diganti..." : "Ganti paket"}
             </button>
           </div>
         )}

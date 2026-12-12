@@ -1,12 +1,12 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useId, useRef } from "react";
 
 export default function Dialog({
   open,
   title,
   children,
-  confirmLabel = "OK",
+  confirmLabel = "Oke",
   cancelLabel = "Batal",
   danger = false,
   onConfirm,
@@ -21,6 +21,9 @@ export default function Dialog({
   onConfirm: () => void;
   onCancel: () => void;
 }) {
+  const judulId = useId();
+  const kotak = useRef<HTMLDivElement>(null);
+
   // tombol Esc menutup dialog
   useEffect(() => {
     if (!open) return;
@@ -31,6 +34,26 @@ export default function Dialog({
     return () => document.removeEventListener("keydown", onKey);
   }, [open, onCancel]);
 
+  // saat dibuka: fokus ke isian pertama (atau tombol konfirmasi),
+  // kunci scroll halaman, lalu kembalikan fokus saat ditutup
+  useEffect(() => {
+    if (!open) return;
+    const sebelumnya = document.activeElement as HTMLElement | null;
+    const isian = kotak.current?.querySelector<HTMLElement>(
+      "input, textarea, select"
+    );
+    const tombol = kotak.current?.querySelector<HTMLElement>(
+      "[data-konfirmasi]"
+    );
+    (isian ?? tombol)?.focus();
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = overflow;
+      sebelumnya?.focus?.();
+    };
+  }, [open]);
+
   if (!open) return null;
 
   return (
@@ -39,13 +62,14 @@ export default function Dialog({
       onClick={onCancel}
     >
       <div
+        ref={kotak}
         role="dialog"
         aria-modal="true"
-        aria-label={title}
+        aria-labelledby={judulId}
         className="card w-full max-w-md space-y-4 shadow-xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <h2 className="text-xl font-extrabold">{title}</h2>
+        <h2 id={judulId} className="text-xl font-extrabold">{title}</h2>
         <div className="whitespace-pre-line text-sm">{children}</div>
         <div className="flex justify-end gap-2">
           <button type="button" className="btn btn-outline" onClick={onCancel}>
@@ -53,6 +77,7 @@ export default function Dialog({
           </button>
           <button
             type="button"
+            data-konfirmasi
             className={
               danger ? "btn bg-[#a3262f] hover:bg-[#861e26]" : "btn"
             }

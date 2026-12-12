@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { Memuat } from "@/components/Status";
 import TenantShell from "@/components/TenantShell";
 
 export default function TenantLayout({
@@ -9,7 +10,9 @@ export default function TenantLayout({
   return (
     <Suspense
         fallback={
-            <p className="px-6 py-8 text-[var(--mute)] md:px-10">Memuat...</p>
+            <div className="px-6 md:px-10">
+            <Memuat />
+          </div>
         }
         >
       <TenantShell>{children}</TenantShell>

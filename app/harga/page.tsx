@@ -4,7 +4,7 @@ import PublicHeader from "@/components/PublicHeader";
 
 export const metadata: Metadata = {
   title: "Harga | Kerjain",
-  description: "Tiga paket Kerjain: Free, Pro, dan Kampus.",
+  description: "Harga paket Kerjain: Free, Pro, dan Kampus.",
 };
 
 type Paket = {
@@ -20,19 +20,19 @@ const PAKET: Paket[] = [
   {
     nama: "Free",
     harga: "Rp0",
-    catatan: "Untuk UKM dan komunitas kecil.",
+    catatan: "Pas buat UKM dan komunitas kecil.",
     fitur: [
       "2 board aktif",
       "15 anggota",
       "Kanban, XP, leaderboard, colek",
       "Activity log 7 hari",
     ],
-    cta: "Mulai dengan Free",
+    cta: "Mulai gratis",
   },
   {
     nama: "Pro",
     harga: "Rp49.000",
-    catatan: "Untuk himpunan dan BEM yang butuh pantauan beban kerja.",
+    catatan: "Buat himpunan dan BEM yang perlu tahu siapa lagi kewalahan.",
     fitur: [
       "10 board aktif",
       "60 anggota",
@@ -40,13 +40,13 @@ const PAKET: Paket[] = [
       "Workload Radar, badge, Mode Panik",
       "Activity log 30 hari",
     ],
-    cta: "Daftar, lalu upgrade",
+    cta: "Daftar, lalu pilih Pro",
     utama: true,
   },
   {
     nama: "Kampus",
     harga: "Rp149.000",
-    catatan: "Untuk organisasi besar dengan dosen pembina.",
+    catatan: "Buat organisasi besar yang rutin lapor ke dosen pembina.",
     fitur: [
       "Board tak terbatas",
       "300 anggota",
@@ -54,7 +54,7 @@ const PAKET: Paket[] = [
       "Link tamu untuk pembina, rekap acara",
       "Activity log 90 hari",
     ],
-    cta: "Daftar, lalu upgrade",
+    cta: "Daftar, lalu pilih Kampus",
   },
 ];
 
@@ -108,12 +108,12 @@ export default function HargaPage() {
       <main className="w-full space-y-12 px-6 py-12 md:px-10">
         <div className="space-y-3">
           <h1 className="max-w-[20ch] text-4xl font-extrabold md:text-5xl">
-            Pilih paket sesuai ukuran organisasimu
+            Pilih paket yang pas buat organisasimu
           </h1>
           <p className="max-w-[60ch] text-[var(--mute)]">
-            Kuota board dan anggota dicek langsung oleh server, jadi angka di
-            bawah ini benar-benar berlaku. Mulai dari Free, naik paket kapan
-            saja lewat Pengaturan.
+            Semua paket bisa langsung dipakai setelah daftar. Mulai dari Free
+            dulu juga boleh, nanti tinggal naik paket di menu Pengaturan
+            kapan pun kamu butuh.
           </p>
         </div>
 
@@ -130,7 +130,7 @@ export default function HargaPage() {
                   <h2 className="font-[family-name:var(--font-body)] text-xl font-bold">
                     {p.nama}
                   </h2>
-                  {p.utama && <span className="chip chip-hot">Rekomendasi</span>}
+                  {p.utama && <span className="chip chip-hot">Disarankan</span>}
                 </div>
                 <p className="text-sm text-[var(--mute)]">{p.catatan}</p>
               </div>
@@ -201,7 +201,8 @@ export default function HargaPage() {
             </table>
           </div>
           <p className="text-xs text-[var(--mute)]">
-            Harga adalah contoh untuk keperluan tugas.
+            Catatan: harga di atas hanya simulasi untuk keperluan tugas kuliah,
+            tidak ada pembayaran sungguhan.
           </p>
         </section>
       </main>

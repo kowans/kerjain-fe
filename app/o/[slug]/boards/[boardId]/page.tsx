@@ -5,7 +5,13 @@ import GuestLinkPanel from "@/components/GuestLinkPanel";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { api, type ApiError } from "@/lib/api";
-import { pesanError, toApiError } from "@/lib/helpers";
+import {
+  formatTanggal,
+  labelHari,
+  pesanError,
+  toApiError,
+} from "@/lib/helpers";
+import { KotakError, Memuat, Pesan } from "@/components/Status";
 import Avatar from "@/components/Avatar";
 import type {
   BoardDetail,
@@ -19,6 +25,15 @@ import type {
 import TidakDitemukan from "@/components/TidakDitemukan";
 import TaskPanel from "@/components/TaskPanel";
 import Dialog from "@/components/Dialog";
+
+// teks saat kolom kosong, biar tidak sekadar "kosong"
+const KOSONG: Record<Col, string> = {
+  ide: "Belum ada ide. Tambah tugas baru, nanti masuk ke sini dulu.",
+  dikerjain: "Belum ada yang lagi dikerjain.",
+  review: "Belum ada yang perlu dicek.",
+  beres: "Belum ada yang beres. Semangat!",
+  butuh_bantuan: "Aman, belum ada yang minta tolong.",
+};
 
 // kolom tujuan pindah lewat dropdown.
 // butuh_bantuan sengaja tidak ada: pakai tombol Lempar / Tangkap.
@@ -102,11 +117,13 @@ export default function KanbanPage() {
       .filter((a) => a.userId === me.user.id)
       .reduce((sum, a) => sum + a.points, 0);
     const bagian: string[] = [];
-    if (poin !== 0) bagian.push(`${poin > 0 ? "+" : ""}${poin} XP`);
-    if (res.xp.me.leveledUp) bagian.push(`Naik level: ${res.xp.me.level}!`);
+    if (poin > 0) bagian.push(`Mantap, kamu dapat +${poin} XP!`);
+    if (poin < 0) bagian.push(`XP kamu berkurang ${-poin}.`);
+    if (res.xp.me.leveledUp)
+      bagian.push(`Selamat, sekarang kamu ${res.xp.me.level}!`);
     if (res.xp.me.newBadges.length > 0)
-      bagian.push(`Badge baru: ${res.xp.me.newBadges.join(", ")}`);
-    if (bagian.length > 0) setNotice(bagian.join(" · "));
+      bagian.push(`Badge baru: ${res.xp.me.newBadges.join(", ")}.`);
+    if (bagian.length > 0) setNotice(bagian.join(" "));
   }
 
   async function jalankan(taskId: string, fn: () => Promise<void>) {
@@ -151,7 +168,9 @@ export default function KanbanPage() {
         method: "POST",
         body: catatan ? { note: catatan } : {},
         });
-        setNotice("Tugas dilempar ke kolom Butuh Bantuan.");
+        setNotice(
+          `"${t.title}" sekarang ada di kolom Butuh Bantuan. Semoga cepat ada yang ambil, ya.`
+        );
     });
   }
 
@@ -160,6 +179,7 @@ export default function KanbanPage() {
       const res = await api<MoveResponse>(`/o/${slug}/tasks/${t.id}/catch`, {
         method: "POST",
       });
+      setNotice(`Makasih sudah bantu! "${t.title}" sekarang jadi tugasmu.`);
       tampilkanXp(res);
     });
   }
@@ -174,6 +194,7 @@ export default function KanbanPage() {
     setDialog(null);
     jalankan(t.id, async () => {
         await api<void>(`/o/${slug}/tasks/${t.id}`, { method: "DELETE" });
+        setNotice(`"${t.title}" sudah dihapus.`);
     });
   }
 
@@ -202,6 +223,7 @@ export default function KanbanPage() {
       setAssigneeId("");
       setDueDate("");
       setFormOpen(false);
+      setNotice(`"${body.title}" ditambahkan ke kolom Ide.`);
       await load();
     } catch (err) {
       setFormError(pesanError(err));
@@ -210,9 +232,18 @@ export default function KanbanPage() {
     }
   }
 
-  if (loading) return <p className="text-[var(--mute)]">Memuat...</p>;
+  if (loading) return <Memuat teks="Menyiapkan papan..." />;
   if (error?.status === 404) return <TidakDitemukan />;
-  if (error) return <p className="text-[#a3262f]">{error.message}</p>;
+  if (error)
+    return (
+      <KotakError
+        pesan={error.message}
+        onRetry={() => {
+          setLoading(true);
+          load();
+        }}
+      />
+    );
   if (!data) return null;
 
   const { board, columns, members } = data;
@@ -228,7 +259,7 @@ export default function KanbanPage() {
     <div className="space-y-6">
       <Link
         href={`/o/${slug}/boards`}
-        className="btn btn-outline btn-sm"
+        className="btn btn-ghost btn-sm -ml-3"
       >
         ← Semua board
       </Link>
@@ -239,20 +270,14 @@ export default function KanbanPage() {
             {board.eventName && (
             <p className="text-sm text-[var(--mute)]">
                 {board.eventName}
-                {board.eventDate && ` · ${board.eventDate}`}
+                {board.eventDate && ` · ${formatTanggal(board.eventDate)}`}
                 {board.daysLeft !== null &&
-                ` · ${
-                    board.daysLeft > 0
-                    ? `${board.daysLeft} hari lagi`
-                    : board.daysLeft === 0
-                    ? "hari ini"
-                    : "sudah lewat"
-                }`}
+                  ` · ${labelHari(board.daysLeft)?.toLowerCase()}`}
             </p>
             )}
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
             {board.recapAvailable && (
               <Link
                 href={`/o/${slug}/boards/${boardId}/rekap`}
@@ -266,7 +291,7 @@ export default function KanbanPage() {
                 onClick={() => setGuestOpen((v) => !v)}
                 className="btn btn-outline"
               >
-                {guestOpen ? "Tutup link tamu" : "Link tamu"}
+                {guestOpen ? "Tutup link tamu" : "Bagikan ke pembina"}
               </button>
             )}
             {canEdit && (
@@ -277,7 +302,7 @@ export default function KanbanPage() {
                 }}
                 className={formOpen ? "btn btn-outline" : "btn"}
             >
-                {formOpen ? "Tutup" : "+ Tambah tugas"}
+                {formOpen ? "Batal" : "+ Tambah tugas"}
             </button>
             )}
         </div>
@@ -296,7 +321,7 @@ export default function KanbanPage() {
             </p>
             <p className="text-sm text-[#f1d9dd]">
                 {sembunyikanBeres
-                ? `Hanya tugas yang belum beres yang ditampilkan (${jumlahBeres} beres disembunyikan).`
+                ? `Acaranya sudah dekat, jadi yang tampil cuma tugas yang belum beres. ${jumlahBeres} tugas beres disembunyikan dulu.`
                 : "Semua tugas ditampilkan, termasuk yang sudah beres."}
             </p>
             </div>
@@ -311,19 +336,20 @@ export default function KanbanPage() {
 
       {myRole === "viewer" && (
         <p className="text-sm text-[var(--mute)]">
-          Kamu Pembina, jadi hanya bisa melihat papan ini.
+          Kamu masuk sebagai Pembina, jadi papan ini hanya bisa dilihat.
+          Klik judul tugas untuk melihat detailnya.
         </p>
       )}
 
       {notice && (
-        <p className="rounded-lg border border-[var(--calliste)] bg-[var(--soft)] px-4 py-2 text-sm font-medium text-[var(--ok-text)]">
+        <Pesan jenis="ok" onTutup={() => setNotice("")}>
           {notice}
-        </p>
+        </Pesan>
       )}
       {actionError && (
-        <p className="rounded-lg border border-[#e7b4b8] bg-[#fbe9ea] px-4 py-2 text-sm font-medium text-[#a3262f]">
+        <Pesan jenis="error" onTutup={() => setActionError("")}>
           {actionError}
-        </p>
+        </Pesan>
       )}
       {guestOpen && features?.guest && (
         <GuestLinkPanel slug={slug} boardId={boardId} />
@@ -337,20 +363,29 @@ export default function KanbanPage() {
           </h2>
 
           <div className="space-y-1">
-            <label className="text-sm font-medium">Judul</label>
+            <label htmlFor="tugas-judul" className="text-sm font-medium">
+              Judul
+            </label>
             <input
+              id="tugas-judul"
+              autoFocus
               type="text"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="Desain poster utama"
+              placeholder="Contoh: Desain poster utama"
               className="w-full"
               required
             />
           </div>
 
           <div className="space-y-1">
-            <label className="text-sm font-medium">Deskripsi (opsional)</label>
+            <label htmlFor="tugas-deskripsi" className="text-sm font-medium">
+              Deskripsi{" "}
+              <span className="font-normal text-[var(--mute)]">(boleh dikosongkan)</span>
+            </label>
             <textarea
+              id="tugas-deskripsi"
+              placeholder="Detail, link referensi, atau catatan buat PJ"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               className="w-full"
@@ -360,37 +395,47 @@ export default function KanbanPage() {
 
           <div className="grid gap-4 md:grid-cols-3">
             <div className="space-y-1">
-              <label className="text-sm font-medium">Ukuran</label>
+              <label htmlFor="tugas-ukuran" className="text-sm font-medium">
+                Ukuran
+              </label>
               <select
+                id="tugas-ukuran"
                 value={size}
                 onChange={(e) => setSize(e.target.value as "S" | "M" | "L")}
                 className="w-full"
               >
-                <option value="S">S (kecil, 10 XP)</option>
-                <option value="M">M (sedang, 25 XP)</option>
-                <option value="L">L (besar, 50 XP)</option>
+                <option value="S">S, ringan (10 XP)</option>
+                <option value="M">M, sedang (25 XP)</option>
+                <option value="L">L, berat (50 XP)</option>
               </select>
             </div>
 
             <div className="space-y-1">
-              <label className="text-sm font-medium">Pemilik (opsional)</label>
+              <label htmlFor="tugas-pj" className="text-sm font-medium">
+                PJ <span className="font-normal text-[var(--mute)]">(boleh nanti)</span>
+              </label>
               <select
+                id="tugas-pj"
                 value={assigneeId}
                 onChange={(e) => setAssigneeId(e.target.value)}
                 className="w-full"
               >
-                <option value="">Belum ada pemilik</option>
+                <option value="">Belum ada PJ</option>
                 {members.map((m) => (
                   <option key={m.id} value={m.id}>
                     {m.displayName}
+                    {m.id === me?.user.id ? " (kamu)" : ""}
                   </option>
                 ))}
               </select>
             </div>
 
             <div className="space-y-1">
-              <label className="text-sm font-medium">Deadline (opsional)</label>
+              <label htmlFor="tugas-deadline" className="text-sm font-medium">
+                Deadline <span className="font-normal text-[var(--mute)]">(boleh dikosongkan)</span>
+              </label>
               <input
+                id="tugas-deadline"
                 type="date"
                 value={dueDate}
                 onChange={(e) => setDueDate(e.target.value)}
@@ -399,13 +444,16 @@ export default function KanbanPage() {
             </div>
           </div>
 
-          {formError && (
-            <p className="text-sm font-medium text-[#a3262f]">{formError}</p>
-          )}
+          {formError && <Pesan jenis="error">{formError}</Pesan>}
 
-          <button type="submit" disabled={saving} className="btn disabled:opacity-50">
-            {saving ? "Menyimpan..." : "Simpan tugas"}
-          </button>
+          <div className="flex flex-wrap items-center gap-3">
+            <button type="submit" disabled={saving} className="btn disabled:opacity-50">
+              {saving ? "Menyimpan..." : "Tambah tugas"}
+            </button>
+            <span className="text-xs text-[var(--mute)]">
+              Tugas baru otomatis masuk ke kolom Ide.
+            </span>
+          </div>
         </form>
       )}
 
@@ -420,14 +468,17 @@ export default function KanbanPage() {
             >
             <h2 className="flex items-center justify-between px-1 font-[family-name:var(--font-body)] text-sm font-bold">
               {c.label}
-              <span className="rounded-full bg-white px-2 py-0.5 text-xs font-semibold text-[var(--mute)]">
+              <span
+                className="rounded-full bg-white px-2 py-0.5 text-xs font-semibold text-[var(--mute)]"
+                aria-label={`${c.tasks.length} tugas`}
+              >
                 {c.tasks.length}
               </span>
             </h2>
 
             {c.tasks.length === 0 && (
               <p className="rounded-lg border border-dashed border-[#c9bcb6] p-4 text-center text-xs text-[var(--mute)]">
-                Belum ada tugas.
+                {KOSONG[c.key] ?? "Belum ada tugas."}
               </p>
             )}
 
@@ -448,6 +499,7 @@ export default function KanbanPage() {
                   <span
                     className="shrink-0 rounded-md border border-[var(--ink)] px-1.5 text-xs font-bold"
                     title={`Ukuran ${t.size}`}
+                    aria-label={`Ukuran ${t.size}`}
                   >
                     {t.size}
                   </span>
@@ -473,9 +525,13 @@ export default function KanbanPage() {
                       {t.assignee.displayName}
                     </span>
                   ) : (
-                    <span>Belum ada pemilik</span>
+                    <span>Belum ada PJ</span>
                   )}
-                  {t.dueDate && <span>{t.dueDate}</span>}
+                  {t.dueDate && (
+                    <span className={t.late ? "font-semibold text-[#a3262f]" : ""}>
+                      Deadline {formatTanggal(t.dueDate)}
+                    </span>
+                  )}
                 </div>
 
                 <div className="mt-3 space-y-2 border-t border-[var(--line)] pt-3">
@@ -486,19 +542,20 @@ export default function KanbanPage() {
                         disabled={busyId === t.id}
                         className="btn btn-sm w-full disabled:opacity-50"
                       >
-                        Tangkap
+                        Ambil alih tugas ini
                       </button>
                     ) : (
                       <select
                         value={t.col}
                         onChange={(e) => pindah(t, e.target.value as Col)}
                         disabled={busyId === t.id}
+                        aria-label={`Pindahkan "${t.title}"`}
                         className="h-8 w-full border border-[#c9bcb6] px-2 py-0 text-xs"
                       >
                         {PINDAH_KE.map((o) => (
                           <option key={o.key} value={o.key}>
                             {o.key === t.col
-                              ? `Di: ${o.label}`
+                              ? `Sekarang di ${o.label}`
                               : `Pindah ke ${o.label}`}
                           </option>
                         ))}
@@ -519,9 +576,10 @@ export default function KanbanPage() {
                         <button
                           onClick={() => lempar(t)}
                           disabled={busyId === t.id}
-                          className="btn btn-ghost btn-sm disabled:opacity-50"
+                          className="btn btn-ghost btn-sm whitespace-nowrap px-2 disabled:opacity-50"
+                          title="Pindahkan ke kolom Butuh Bantuan"
                         >
-                          Lempar
+                          Minta tolong
                         </button>
                       )}
 
@@ -544,19 +602,21 @@ export default function KanbanPage() {
 
       <Dialog
         open={dialog?.kind === "lempar"}
-        title="Lempar tugas"
-        confirmLabel="Lempar"
+        title="Minta bantuan teman?"
+        confirmLabel="Lempar ke Butuh Bantuan"
         onConfirm={konfirmasiLempar}
         onCancel={() => setDialog(null)}
         >
         <p className="mb-3 text-[var(--mute)]">
-            &ldquo;{dialog?.task.title}&rdquo; akan dipindah ke Butuh Bantuan supaya
-            teman bisa menangkapnya.
+            &ldquo;{dialog?.task.title}&rdquo; akan dipindah ke kolom Butuh
+            Bantuan. Teman yang lagi longgar bisa mengambil alih tugas ini.
         </p>
-        <label className="mb-1 block font-medium">
-            Catatan buat tim (opsional)
+        <label htmlFor="catatan-lempar" className="mb-1 block font-medium">
+            Catatan buat tim{" "}
+            <span className="font-normal text-[var(--mute)]">(boleh dikosongkan)</span>
         </label>
         <input
+            id="catatan-lempar"
             autoFocus
             type="text"
             value={note}
@@ -564,22 +624,22 @@ export default function KanbanPage() {
             onKeyDown={(e) => {
             if (e.key === "Enter") konfirmasiLempar();
             }}
-            placeholder="Misalnya: butuh bantuan desain"
+            placeholder="Misalnya: lagi UTS, butuh yang bisa desain"
             className="w-full"
         />
         </Dialog>
 
         <Dialog
         open={dialog?.kind === "hapus"}
-        title="Hapus tugas?"
-        confirmLabel="Hapus"
+        title="Hapus tugas ini?"
+        confirmLabel="Ya, hapus"
         danger
         onConfirm={konfirmasiHapus}
         onCancel={() => setDialog(null)}
         >
         <p className="text-[var(--mute)]">
-            &ldquo;{dialog?.task.title}&rdquo; akan dihapus dan tidak bisa
-            dikembalikan.
+            &ldquo;{dialog?.task.title}&rdquo; akan dihapus permanen dan
+            tidak bisa dikembalikan.
         </p>
         </Dialog>
 
@@ -593,7 +653,7 @@ export default function KanbanPage() {
           onClose={() => setOpenTaskId(null)}
           onChanged={() => {
             load();
-            setNotice("Perubahan tugas disimpan.");
+            setNotice("Perubahan tugas sudah disimpan.");
             }}
         />
       )}

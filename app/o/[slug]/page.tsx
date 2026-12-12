@@ -1,26 +1,20 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { api, ApiError } from "@/lib/api";
-import type { Col, TenantHome } from "@/lib/types";
+import { api, type ApiError } from "@/lib/api";
+import type { TenantHome } from "@/lib/types";
+import {
+  COL_LABEL,
+  formatTanggal,
+  labelHari,
+  ROLE_LABEL,
+  toApiError,
+} from "@/lib/helpers";
+import Avatar from "@/components/Avatar";
+import { KotakError, Memuat } from "@/components/Status";
 import TidakDitemukan from "@/components/TidakDitemukan";
-
-const COL_LABEL: Record<Col, string> = {
-  ide: "Ide",
-  dikerjain: "Dikerjain",
-  review: "Review",
-  beres: "Beres",
-  butuh_bantuan: "Butuh Bantuan",
-};
-
-const ROLE_LABEL: Record<string, string> = {
-  owner: "Ketua",
-  admin: "BPH",
-  member: "Staf",
-  viewer: "Pembina",
-};
 
 export default function BerandaPage() {
   const { slug } = useParams<{ slug: string }>();
@@ -28,39 +22,28 @@ export default function BerandaPage() {
   const [error, setError] = useState<ApiError | null>(null);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    let batal = false;
+  const load = useCallback(async () => {
     setLoading(true);
     setError(null);
-    setData(null);
-
-    api<TenantHome>(`/o/${slug}`)
-      .then((res) => {
-        if (!batal) setData(res);
-      })
-      .catch((err) => {
-        if (!batal) {
-          setError(
-            err instanceof ApiError
-              ? err
-              : new ApiError(0, "INTERNAL", "Terjadi kesalahan.")
-          );
-        }
-      })
-      .finally(() => {
-        if (!batal) setLoading(false);
-      });
-
-    return () => {
-      batal = true;
-    };
+    try {
+      setData(await api<TenantHome>(`/o/${slug}`));
+    } catch (err) {
+      setData(null);
+      setError(toApiError(err));
+    } finally {
+      setLoading(false);
+    }
   }, [slug]);
 
-  if (loading) return <p className="text-[var(--mute)]">Memuat...</p>;
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  if (loading) return <Memuat />;
 
   // organisasi bukan milik user atau slug tidak ada
   if (error?.status === 404) return <TidakDitemukan />;
-  if (error) return <p className="text-[#a3262f]">{error.message}</p>;
+  if (error) return <KotakError pesan={error.message} onRetry={load} />;
   if (!data) return null;
 
   const base = `/o/${slug}`;
@@ -75,7 +58,7 @@ export default function BerandaPage() {
           <span className="chip capitalize">Paket {data.org.plan}</span>
           {data.unreadNotifications > 0 && (
             <span className="chip chip-hot">
-              {data.unreadNotifications} notifikasi belum dibaca
+              {data.unreadNotifications} colekan belum dibaca
             </span>
           )}
         </div>
@@ -93,12 +76,17 @@ export default function BerandaPage() {
           <p className="text-xl font-semibold">{data.nextEvent.eventName}</p>
           <p className="font-[family-name:var(--font-display)] text-5xl font-extrabold text-[var(--aloe)]">
             {data.nextEvent.daysLeft > 0
-              ? `${data.nextEvent.daysLeft} hari lagi`
+              ? `H-${data.nextEvent.daysLeft}`
               : data.nextEvent.daysLeft === 0
-              ? "Hari ini!"
+              ? "Hari H!"
               : "Sudah lewat"}
           </p>
-          <p className="text-sm text-[#f1d9dd]">{data.nextEvent.eventDate}</p>
+          <p className="text-sm text-[#f1d9dd]">
+            {formatTanggal(data.nextEvent.eventDate)}
+            {data.nextEvent.daysLeft > 0 &&
+              ` · ${labelHari(data.nextEvent.daysLeft)?.toLowerCase()}`}
+            {" · buka papannya →"}
+          </p>
         </Link>
       ) : (
         <section className="card">
@@ -106,8 +94,15 @@ export default function BerandaPage() {
             Acara terdekat
           </h2>
           <p className="text-sm text-[var(--mute)]">
-            Belum ada board dengan tanggal acara.
+            Belum ada acara yang dijadwalkan. Isi tanggal acara waktu membuat
+            board, nanti hitung mundurnya muncul di sini.
           </p>
+          <Link
+            href={`${base}/boards`}
+            className="mt-3 inline-block text-sm font-semibold"
+          >
+            Ke daftar board
+          </Link>
         </section>
       )}
 
@@ -115,10 +110,13 @@ export default function BerandaPage() {
         {/* tugas saya */}
         <section className="card space-y-4">
           <h2 className="font-[family-name:var(--font-body)] text-lg font-bold">
-            Tugas saya
+            Tugasku
           </h2>
           {data.myTasks.length === 0 ? (
-            <p className="text-sm text-[var(--mute)]">Tidak ada tugas aktif.</p>
+            <p className="text-sm text-[var(--mute)]">
+              Lagi nggak pegang tugas apa-apa. Kalau mau bantu, cek kolom
+              Butuh Bantuan di board.
+            </p>
           ) : (
             <ul className="space-y-2">
               {data.myTasks.map((t) => (
@@ -133,7 +131,7 @@ export default function BerandaPage() {
                     </span>
                     <span className="shrink-0 text-xs text-[var(--mute)]">
                       {COL_LABEL[t.col]}
-                      {t.dueDate && ` · ${t.dueDate}`}
+                      {t.dueDate && ` · ${formatTanggal(t.dueDate)}`}
                     </span>
                   </Link>
                 </li>
@@ -156,7 +154,10 @@ export default function BerandaPage() {
             </Link>
           </div>
           {data.top3.length === 0 ? (
-            <p className="text-sm text-[var(--mute)]">Belum ada XP.</p>
+            <p className="text-sm text-[var(--mute)]">
+              Belum ada yang dapat XP minggu ini. Beresin satu tugas dan
+              namamu bisa nongol di sini.
+            </p>
           ) : (
             <ol className="space-y-2">
               {data.top3.map((e) => (
@@ -168,9 +169,10 @@ export default function BerandaPage() {
                     <span className="w-5 text-center font-bold text-[var(--wine)]">
                       {e.rank}
                     </span>
-                    <span
-                      className="inline-block h-7 w-7 rounded-full"
-                      style={{ backgroundColor: e.user.avatarColor }}
+                    <Avatar
+                      name={e.user.displayName}
+                      color={e.user.avatarColor}
+                      size="sm"
                     />
                     {e.user.displayName}
                   </span>
@@ -183,7 +185,7 @@ export default function BerandaPage() {
       </div>
 
       <Link href={`${base}/boards`} className="btn no-underline">
-        Buka daftar board
+        Lihat semua board
       </Link>
     </div>
   );

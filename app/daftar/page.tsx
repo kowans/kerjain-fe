@@ -1,11 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { api, ApiError, setToken } from "@/lib/api";
+import { api, getToken, setToken } from "@/lib/api";
+import { pesanError } from "@/lib/helpers";
 import type { AuthResponse } from "@/lib/types";
 import Logo from "@/components/Logo";
+import { Pesan } from "@/components/Status";
 
 export default function DaftarPage() {
   const router = useRouter();
@@ -14,6 +16,12 @@ export default function DaftarPage() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [lihatPassword, setLihatPassword] = useState(false);
+
+  // sudah login: langsung ke daftar organisasi
+  useEffect(() => {
+    if (getToken()) router.replace("/orgs");
+  }, [router]);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -27,14 +35,7 @@ export default function DaftarPage() {
       setToken(res.token);
       router.push("/orgs");
     } catch (err) {
-      if (err instanceof ApiError) {
-        // VALIDATION_FAILED membawa pesan per field di details.fields
-        const fields = err.details?.fields as Record<string, string> | undefined;
-        const detail = fields ? Object.values(fields).join(" ") : "";
-        setError(detail || err.message);
-      } else {
-        setError("Terjadi kesalahan.");
-      }
+      setError(pesanError(err));
     } finally {
       setLoading(false);
     }
@@ -44,13 +45,15 @@ export default function DaftarPage() {
     <main className="grid min-h-screen lg:grid-cols-2">
       {/* panel merek, hanya di layar lebar */}
       <aside className="hidden flex-col justify-between bg-[var(--wine)] p-12 text-white lg:flex">
-        <Logo inverted className="text-5xl" />
+        <Link href="/" className="w-fit no-underline" aria-label="Kerjain, ke beranda">
+          <Logo inverted className="text-5xl" />
+        </Link>
         <div className="space-y-4">
           <h2 className="max-w-md text-3xl font-extrabold leading-tight text-white">
-            Task board untuk organisasi dan kepanitiaan.
+            Kerjaan panitia rapi, deadline nggak bikin panik.
           </h2>
           <p className="max-w-md text-[var(--aloe)]">
-            Bagi tugas, pantau progres, dan jaga acara tetap sesuai jadwal.
+            Bagi tugas, pantau progres, dan kawal acaramu sampai hari H.
           </p>
         </div>
       </aside>
@@ -58,26 +61,27 @@ export default function DaftarPage() {
       {/* form */}
       <section className="flex items-center justify-center p-6">
         <div className="w-full max-w-sm space-y-8">
-          <div className="lg:hidden">
+          <Link href="/" className="inline-block no-underline lg:hidden" aria-label="Kerjain, ke beranda">
             <Logo className="text-4xl" />
-          </div>
+          </Link>
 
           <div className="space-y-1">
-            <h1 className="text-3xl font-extrabold">Daftar</h1>
+            <h1 className="text-3xl font-extrabold">Buat akun</h1>
             <p className="text-sm text-[var(--mute)]">
-              Buat akun, lalu buat atau gabung ke organisasi.
+              Cukup satu akun untuk semua organisasi dan kepanitiaanmu.
             </p>
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="space-y-1">
               <label htmlFor="nama" className="text-sm font-medium">
-                Nama lengkap
+                Nama
               </label>
               <input
                 id="nama"
                 type="text"
                 autoComplete="name"
+                placeholder="Nama yang biasa dipanggil teman"
                 value={displayName}
                 onChange={(e) => setDisplayName(e.target.value)}
                 className="w-full"
@@ -105,34 +109,39 @@ export default function DaftarPage() {
               <label htmlFor="password" className="text-sm font-medium">
                 Password
               </label>
-              <input
-                id="password"
-                type="password"
-                autoComplete="new-password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="w-full"
-                minLength={8}
-                required
-              />
-              <p className="text-xs text-[var(--mute)]">Minimal 8 karakter.</p>
+              <div className="relative">
+                <input
+                  id="password"
+                  type={lihatPassword ? "text" : "password"}
+                  autoComplete="new-password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className="w-full pr-20"
+                  minLength={8}
+                  required
+                />
+                <button
+                  type="button"
+                  onClick={() => setLihatPassword((v) => !v)}
+                  className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded-md px-2 py-1 text-xs font-semibold text-[var(--mute)] hover:bg-[var(--soft)]"
+                  aria-pressed={lihatPassword}
+                >
+                  {lihatPassword ? "Sembunyikan" : "Lihat"}
+                </button>
+              </div>
+              <p className="text-xs text-[var(--mute)]">
+                Minimal 8 karakter. Campur huruf dan angka biar lebih aman.
+              </p>
             </div>
 
-            {error && (
-              <p
-                role="alert"
-                className="rounded-lg border border-[#e7b4b8] bg-[#fbe9ea] px-4 py-2 text-sm font-medium text-[#a3262f]"
-              >
-                {error}
-              </p>
-            )}
+            {error && <Pesan jenis="error">{error}</Pesan>}
 
             <button
               type="submit"
               disabled={loading}
               className="btn h-11 w-full disabled:opacity-50"
             >
-              {loading ? "Memproses..." : "Daftar"}
+              {loading ? "Lagi bikin akun..." : "Buat akun"}
             </button>
           </form>
 

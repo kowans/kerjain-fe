@@ -10,6 +10,7 @@ import type { MemberItem, MembersResponse, Role } from "@/lib/types";
 import TidakDitemukan from "@/components/TidakDitemukan";
 import Avatar from "@/components/Avatar";
 import { useConfirm } from "@/components/useConfirm";
+import { KotakError, Memuat, Pesan } from "@/components/Status";
 
 const ROLES: Role[] = ["owner", "admin", "member", "viewer"];
 
@@ -31,6 +32,7 @@ export default function MembersPage() {
   const [editRole, setEditRole] = useState<Role>("member");
   const [editDivision, setEditDivision] = useState("");
   const [saving, setSaving] = useState(false);
+  const [notice, setNotice] = useState("");
 
   const load = useCallback(async () => {
     try {
@@ -69,6 +71,7 @@ export default function MembersPage() {
 
       await api(`/o/${slug}/members/${m.user.id}`, { method: "PATCH", body });
       setEditingId(null);
+      setNotice(`Data ${m.user.displayName} sudah diperbarui.`);
       await load();
     } catch (err) {
       setActionError(pesanError(err));
@@ -79,49 +82,75 @@ export default function MembersPage() {
 
   async function keluarkan(m: MemberItem, self: boolean) {
     const pesan = self
-      ? "Keluar dari organisasi ini?"
-      : `Keluarkan ${m.user.displayName}? Kartu miliknya jadi tanpa pemilik.`;
-    if (!(await confirm(pesan, { title: "Konfirmasi" }))) return;
+      ? "Kamu tidak akan bisa membuka board organisasi ini lagi. Kalau mau balik, minta kode undangan ke Ketua atau BPH."
+      : `Tugas yang dipegang ${m.user.displayName} akan jadi tanpa PJ, jadi jangan lupa dibagi ulang.`;
+    const ok = await confirm(pesan, {
+      title: self
+        ? "Keluar dari organisasi ini?"
+        : `Keluarkan ${m.user.displayName}?`,
+      confirmLabel: self ? "Ya, keluar" : "Keluarkan",
+      danger: true,
+    });
+    if (!ok) return;
 
     setActionError("");
+    setNotice("");
     try {
       await api<void>(`/o/${slug}/members/${m.user.id}`, { method: "DELETE" });
       if (self) router.push("/orgs");
-      else await load();
+      else {
+        setNotice(`${m.user.displayName} sudah dikeluarkan.`);
+        await load();
+      }
     } catch (err) {
       // termasuk LAST_OWNER kalau mencoba mengeluarkan Ketua terakhir
       setActionError(pesanError(err));
     }
   }
 
-  if (loading) return <p className="text-[var(--mute)]">Memuat...</p>;
+  if (loading) return <Memuat />;
   if (error?.status === 404) return <TidakDitemukan />;
-  if (error) return <p className="text-[#a3262f]">{error.message}</p>;
+  if (error)
+    return (
+      <KotakError
+        pesan={error.message}
+        onRetry={() => {
+          setLoading(true);
+          load();
+        }}
+      />
+    );
   if (!data) return null;
 
   return (
     <div className="space-y-6">
       <div className="space-y-1">
-        <h1 className="text-3xl font-extrabold">Anggota &amp; role</h1>
+        <h1 className="text-3xl font-extrabold">Anggota</h1>
         <p className="text-sm text-[var(--mute)]">
-          Terpakai{" "}
           <span className="font-semibold text-[var(--ink)]">
             {data.usage.used}
-            {data.usage.limit !== null
-              ? ` dari ${data.usage.limit}`
-              : " (tanpa batas)"}
+            {data.usage.limit !== null ? ` dari ${data.usage.limit}` : ""}
           </span>{" "}
-          anggota
+          {data.usage.limit !== null
+            ? "slot anggota sudah terisi."
+            : "anggota, tanpa batas."}{" "}
+          Mau ajak orang baru? Bagikan kode undangan dari halaman{" "}
+          <Link href={`/o/${slug}/settings`} className="font-semibold">
+            Pengaturan
+          </Link>
+          .
         </p>
       </div>
 
+      {notice && (
+        <Pesan jenis="ok" onTutup={() => setNotice("")}>
+          {notice}
+        </Pesan>
+      )}
       {actionError && (
-        <p
-          role="alert"
-          className="rounded-lg border border-[#e7b4b8] bg-[#fbe9ea] px-4 py-2 text-sm font-medium text-[#a3262f]"
-        >
+        <Pesan jenis="error" onTutup={() => setActionError("")}>
           {actionError}
-        </p>
+        </Pesan>
       )}
 
       <ul className="space-y-3">
@@ -168,7 +197,9 @@ export default function MembersPage() {
                   </span>
                   {m.division && <span className="chip">{m.division}</span>}
                   <span className="text-xs text-[var(--mute)]">
-                    {m.activeTasks} tugas aktif
+                    {m.activeTasks > 0
+                      ? `Pegang ${m.activeTasks} tugas`
+                      : "Lagi kosong"}
                   </span>
                 </div>
               </div>
@@ -177,8 +208,11 @@ export default function MembersPage() {
                 <div className="flex flex-wrap items-end gap-3 border-t border-[var(--line)] pt-4">
                   {isOwner && (
                     <div className="space-y-1">
-                      <label className="text-sm font-medium">Role</label>
+                      <label htmlFor={`role-${m.user.id}`} className="text-sm font-medium">
+                        Role
+                      </label>
                       <select
+                        id={`role-${m.user.id}`}
                         value={editRole}
                         onChange={(e) => setEditRole(e.target.value as Role)}
                         className="block h-10 text-sm"
@@ -192,8 +226,12 @@ export default function MembersPage() {
                     </div>
                   )}
                   <div className="space-y-1">
-                    <label className="text-sm font-medium">Divisi</label>
+                    <label htmlFor={`divisi-${m.user.id}`} className="text-sm font-medium">
+                      Divisi
+                    </label>
                     <input
+                      id={`divisi-${m.user.id}`}
+                      autoFocus={!isOwner}
                       type="text"
                       value={editDivision}
                       onChange={(e) => setEditDivision(e.target.value)}
@@ -223,7 +261,7 @@ export default function MembersPage() {
                         onClick={() => mulaiEdit(m)}
                         className="btn btn-outline btn-sm"
                       >
-                        Ubah
+                        {isOwner ? "Ubah role/divisi" : "Ubah divisi"}
                       </button>
                     )}
                     {bisaKeluarkan && (
@@ -231,7 +269,7 @@ export default function MembersPage() {
                         onClick={() => keluarkan(m, self)}
                         className="btn btn-danger btn-sm"
                       >
-                        {self ? "Keluar" : "Keluarkan"}
+                        {self ? "Keluar dari organisasi" : "Keluarkan"}
                       </button>
                     )}
                   </div>
