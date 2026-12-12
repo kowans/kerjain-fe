@@ -71,6 +71,7 @@ export type Board = {
   panicMode: boolean;
   archivedAt: string | null;
   taskCounts: Partial<Record<Col, number>>;
+  recapAvailable?: boolean;
 };
 
 export type BoardsResponse = {
@@ -116,6 +117,7 @@ export type BoardDetail = {
     eventDate: string | null;
     daysLeft: number | null;
     panicMode: boolean;
+    recapAvailable?: boolean;
   };
   columns: { key: Col; label: string; tasks: Task[] }[];
   members: BoardMember[];
@@ -263,4 +265,34 @@ export type InspectorResponse = {
   session: { dbRole: string; appOrgId: string; rlsEnabled: boolean };
   tables: { name: string; visible: number; totalInDb: number }[];
   lastDenied: { path: string; status: number; at: string } | null;
+};
+
+export type GuestLink = {
+  enabled: boolean;
+  token: string | null;
+  createdAt: string | null;
+};
+
+export type GuestBoardResponse = {
+  org: { name: string };
+  board: BoardDetail["board"];
+  columns: BoardDetail["columns"];
+};
+
+export type RecapMember = {
+  user: Assignee;
+  tasksDone: number;
+  xp: number;
+  topBadge: { code: string; name: string } | null;
+};
+
+export type RecapResponse = {
+  board: {
+    id: string;
+    name: string;
+    eventName: string | null;
+    eventDate: string | null;
+  };
+  totals: { tasksDone: number; tasksTotal: number; xp: number };
+  members: RecapMember[];
 };

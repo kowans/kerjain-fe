@@ -7,6 +7,7 @@ import { api, type ApiError } from "@/lib/api";
 import { ROLE_LABEL, toApiError } from "@/lib/helpers";
 import type { MemberProfile } from "@/lib/types";
 import TidakDitemukan from "@/components/TidakDitemukan";
+import Avatar from "@/components/Avatar";
 
 export default function ProfilPage() {
   const { slug, userId } = useParams<{ slug: string; userId: string }>();
@@ -38,9 +39,9 @@ export default function ProfilPage() {
     };
   }, [slug, userId]);
 
-  if (loading) return <p>Memuat...</p>;
+  if (loading) return <p className="text-[var(--mute)]">Memuat...</p>;
   if (error?.status === 404) return <TidakDitemukan />;
-  if (error) return <p className="text-red-600">{error.message}</p>;
+  if (error) return <p className="text-[#a3262f]">{error.message}</p>;
   if (!data) return null;
 
   const { level, xp } = data;
@@ -52,83 +53,100 @@ export default function ProfilPage() {
         )
       : 100;
 
+  const stats = [
+    { label: "Beres minggu ini", value: String(data.stats.doneThisWeek) },
+    { label: "Dicolek minggu ini", value: String(data.stats.nudgedThisWeek) },
+    { label: "Tugas aktif", value: String(data.stats.activeTasks) },
+    { label: "Streak", value: `${data.streakDays} hari` },
+  ];
+
   return (
-    <div className="space-y-4">
-      <Link href={`/o/${slug}/members`} className="text-sm underline">
+    <div className="space-y-6">
+      <Link
+        href={`/o/${slug}/members`}
+        className="btn btn-ghost btn-sm -ml-3 w-fit"
+      >
         ← Semua anggota
       </Link>
 
-      <div className="flex items-center gap-3">
-        <span
-          className="inline-block h-14 w-14 rounded-full"
-          style={{ backgroundColor: data.user.avatarColor }}
+      <div className="flex items-center gap-4">
+        <Avatar
+          name={data.user.displayName}
+          color={data.user.avatarColor}
+          size="lg"
         />
-        <div>
-          <h1 className="text-2xl font-bold">{data.user.displayName}</h1>
-          <p className="text-sm text-gray-600">
-            {ROLE_LABEL[data.role]}
-            {data.division && ` · ${data.division}`}
-          </p>
+        <div className="space-y-1.5">
+          <h1 className="text-3xl font-extrabold">{data.user.displayName}</h1>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className={`chip ${data.role === "owner" ? "chip-hot" : ""}`}>
+              {ROLE_LABEL[data.role]}
+            </span>
+            {data.division && <span className="chip">{data.division}</span>}
+          </div>
         </div>
       </div>
 
-      <section className="space-y-2 rounded-xl border p-4">
-        <div className="flex items-end justify-between">
+      <section className="card space-y-4">
+        <div className="flex items-end justify-between gap-4">
           <div>
-            <p className="text-sm text-gray-600">Level</p>
-            <p className="text-xl font-bold">{level.name}</p>
+            <p className="text-sm text-[var(--mute)]">Level</p>
+            <p className="font-[family-name:var(--font-display)] text-2xl font-extrabold">
+              {level.name}
+            </p>
           </div>
           <div className="text-right">
-            <p className="text-2xl font-bold">{xp.total} XP</p>
-            <p className="text-xs text-gray-600">{xp.week} XP minggu ini</p>
+            <p className="font-[family-name:var(--font-display)] text-2xl font-extrabold">
+              {xp.total} XP
+            </p>
+            <p className="text-xs text-[var(--mute)]">
+              {xp.week} XP minggu ini
+            </p>
           </div>
         </div>
 
-        <div className="h-2 w-full rounded bg-gray-200">
+        <div
+          className="h-2.5 w-full overflow-hidden rounded-full bg-[var(--line)]"
+          role="progressbar"
+          aria-valuenow={Math.round(persen)}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-label="Progres menuju level berikutnya"
+        >
           <div
-            className="h-2 rounded bg-black"
+            className="h-full rounded-full bg-[var(--wine)]"
             style={{ width: `${persen}%` }}
           />
         </div>
-        <p className="text-xs text-gray-600">
+        <p className="text-xs text-[var(--mute)]">
           {level.nextName && level.nextMin !== null
             ? `${Math.max(0, level.nextMin - xp.total)} XP lagi menuju ${level.nextName}`
             : "Level tertinggi"}
         </p>
       </section>
 
-      <div className="grid gap-3 md:grid-cols-4">
-        <div className="rounded-xl border p-3">
-          <p className="text-xs text-gray-600">Beres minggu ini</p>
-          <p className="text-xl font-bold">{data.stats.doneThisWeek}</p>
-        </div>
-        <div className="rounded-xl border p-3">
-          <p className="text-xs text-gray-600">Dicolek minggu ini</p>
-          <p className="text-xl font-bold">{data.stats.nudgedThisWeek}</p>
-        </div>
-        <div className="rounded-xl border p-3">
-          <p className="text-xs text-gray-600">Tugas aktif</p>
-          <p className="text-xl font-bold">{data.stats.activeTasks}</p>
-        </div>
-        <div className="rounded-xl border p-3">
-          <p className="text-xs text-gray-600">Streak</p>
-          <p className="text-xl font-bold">{data.streakDays} hari</p>
-        </div>
+      <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+        {stats.map((s) => (
+          <div key={s.label} className="card space-y-1 p-4">
+            <p className="text-xs text-[var(--mute)]">{s.label}</p>
+            <p className="font-[family-name:var(--font-display)] text-2xl font-extrabold">
+              {s.value}
+            </p>
+          </div>
+        ))}
       </div>
 
-      <section className="space-y-2 rounded-xl border p-4">
-        <h2 className="font-semibold">Badge</h2>
+      <section className="card space-y-3">
+        <h2 className="font-[family-name:var(--font-body)] text-lg font-bold">
+          Badge
+        </h2>
         {data.badges.length === 0 ? (
-          <p className="text-sm text-gray-600">
+          <p className="text-sm text-[var(--mute)]">
             Belum ada badge. Fitur badge hanya aktif di paket tertentu.
           </p>
         ) : (
           <ul className="flex flex-wrap gap-2">
             {data.badges.map((b) => (
-              <li
-                key={b.code}
-                className="rounded-full border px-3 py-1 text-sm"
-              >
+              <li key={b.code} className="chip bg-[var(--aloe)] px-3 py-1">
                 {b.name}
               </li>
             ))}

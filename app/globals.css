@@ -1,26 +1,76 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-body);
+  --font-display: var(--font-display);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+:root {
+  --apricot: #CE8690;
+  --wine: #6E2236;
+  --calliste: #777F5D;
+  --aloe: #CCD2AB;
+  --mocha: #A47864;
+  --sky: #8DACBA;
+
+  --bg: #f4f2ee;
+  --card: #ffffff;
+  --ink: #2a1017;
+  --mute: #6b5a5c;
+  --line: #e3dbd5;
+  --soft: #e6e9d3;
+  --ok-text: #5d6547;
+}
+
+@layer base {
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font: 16px/1.6 var(--font-body), system-ui, sans-serif;
+  }
+  h1, h2, h3 {
+    font-family: var(--font-display), var(--font-body), sans-serif;
+    letter-spacing: -0.02em;
+    line-height: 1.15;
+  }
+  a { color: var(--wine); }
+  input, select, textarea {
+    font: inherit; color: var(--ink); background: #fff;
+    border: 1.5px solid var(--ink); border-radius: 10px; padding: 8px 10px;
+  }
+  button:focus-visible, a:focus-visible, input:focus-visible,
+  select:focus-visible, textarea:focus-visible {
+    outline: 3px solid var(--sky); outline-offset: 1px;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@layer components {
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 20px;
+    box-shadow: 0 1px 2px rgba(42, 16, 23, 0.06);
+  }
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    height: 40px; padding: 0 16px;
+    font: inherit; font-size: 14px; font-weight: 600; text-decoration: none;
+    background: var(--wine); color: #fff;
+    border: 1px solid transparent; border-radius: 8px; cursor: pointer;
+    transition: background 0.15s, border-color 0.15s;
+  }
+  .btn:hover { background: #561a2a; }
+  .btn-outline { background: #fff; color: var(--ink); border-color: #c9bcb6; }
+  .btn-outline:hover { background: var(--soft); }
+  .btn-ghost { background: transparent; color: var(--ink); }
+  .btn-ghost:hover { background: var(--soft); }
+  .btn-danger { background: transparent; color: #a3262f; }
+  .btn-danger:hover { background: #fbe9ea; }
+  .btn-sm { height: 32px; padding: 0 12px; font-size: 13px; }
+  .chip {
+    display: inline-block; font-size: 13px; font-weight: 700;
+    padding: 2px 10px; border-radius: 999px; background: var(--soft);
+  }
+  .chip-hot { background: var(--wine); color: #fff; }
 }

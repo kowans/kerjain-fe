@@ -56,72 +56,82 @@ export default function BerandaPage() {
     };
   }, [slug]);
 
-  if (loading) return <p>Memuat...</p>;
+  if (loading) return <p className="text-[var(--mute)]">Memuat...</p>;
 
   // organisasi bukan milik user atau slug tidak ada
   if (error?.status === 404) return <TidakDitemukan />;
-  if (error) return <p className="text-red-600">{error.message}</p>;
+  if (error) return <p className="text-[#a3262f]">{error.message}</p>;
   if (!data) return null;
 
   const base = `/o/${slug}`;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       {/* judul */}
-      <div>
-        <h1 className="text-2xl font-bold">{data.org.name}</h1>
-        <p className="text-sm text-gray-600">
-          Peran kamu: {ROLE_LABEL[data.myRole]} · Paket {data.org.plan}
-          {data.unreadNotifications > 0 &&
-            ` · ${data.unreadNotifications} notifikasi belum dibaca`}
-        </p>
+      <div className="space-y-3">
+        <h1 className="text-3xl font-extrabold">{data.org.name}</h1>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="chip">{ROLE_LABEL[data.myRole]}</span>
+          <span className="chip capitalize">Paket {data.org.plan}</span>
+          {data.unreadNotifications > 0 && (
+            <span className="chip chip-hot">
+              {data.unreadNotifications} notifikasi belum dibaca
+            </span>
+          )}
+        </div>
       </div>
 
       {/* countdown */}
-      <section className="rounded-xl border p-4">
-        <h2 className="mb-1 text-sm font-semibold text-gray-600">
-          Acara terdekat
-        </h2>
-        {data.nextEvent ? (
-          <Link href={`${base}/boards/${data.nextEvent.boardId}`}>
-            <p className="text-lg font-semibold">{data.nextEvent.eventName}</p>
-            <p className="text-3xl font-bold">
-              {data.nextEvent.daysLeft > 0
-                ? `${data.nextEvent.daysLeft} hari lagi`
-                : data.nextEvent.daysLeft === 0
-                ? "Hari ini!"
-                : "Sudah lewat"}
-            </p>
-            <p className="text-sm text-gray-600">
-              {data.nextEvent.eventDate}
-            </p>
-          </Link>
-        ) : (
-          <p className="text-sm text-gray-600">
+      {data.nextEvent ? (
+        <Link
+          href={`${base}/boards/${data.nextEvent.boardId}`}
+          className="block space-y-1 rounded-xl bg-[var(--wine)] p-6 text-white no-underline hover:bg-[#561a2a]"
+        >
+          <p className="text-sm font-semibold text-[var(--aloe)]">
+            Acara terdekat
+          </p>
+          <p className="text-xl font-semibold">{data.nextEvent.eventName}</p>
+          <p className="font-[family-name:var(--font-display)] text-5xl font-extrabold text-[var(--aloe)]">
+            {data.nextEvent.daysLeft > 0
+              ? `${data.nextEvent.daysLeft} hari lagi`
+              : data.nextEvent.daysLeft === 0
+              ? "Hari ini!"
+              : "Sudah lewat"}
+          </p>
+          <p className="text-sm text-[#f1d9dd]">{data.nextEvent.eventDate}</p>
+        </Link>
+      ) : (
+        <section className="card">
+          <h2 className="mb-1 font-[family-name:var(--font-body)] text-sm font-bold text-[var(--mute)]">
+            Acara terdekat
+          </h2>
+          <p className="text-sm text-[var(--mute)]">
             Belum ada board dengan tanggal acara.
           </p>
-        )}
-      </section>
+        </section>
+      )}
 
       <div className="grid gap-6 md:grid-cols-2">
         {/* tugas saya */}
-        <section className="rounded-xl border p-4">
-          <h2 className="mb-2 font-semibold">Tugas saya</h2>
+        <section className="card space-y-4">
+          <h2 className="font-[family-name:var(--font-body)] text-lg font-bold">
+            Tugas saya
+          </h2>
           {data.myTasks.length === 0 ? (
-            <p className="text-sm text-gray-600">Tidak ada tugas aktif.</p>
+            <p className="text-sm text-[var(--mute)]">Tidak ada tugas aktif.</p>
           ) : (
             <ul className="space-y-2">
               {data.myTasks.map((t) => (
                 <li key={t.id}>
                   <Link
                     href={`${base}/boards/${t.boardId}`}
-                    className="flex items-center justify-between rounded border p-2 hover:bg-gray-50"
+                    className="flex items-center justify-between gap-3 rounded-lg border border-[var(--line)] px-3 py-2 text-[var(--ink)] no-underline hover:bg-[var(--soft)]"
                   >
-                    <span>
-                      {t.hot && "🔥 "}
-                      {t.title}
+                    <span className="flex min-w-0 items-center gap-2 text-sm font-semibold">
+                      <span className="truncate">{t.title}</span>
+                      {t.hot && <span className="chip chip-hot">Segera</span>}
                     </span>
-                    <span className="text-xs text-gray-600">
+                    <span className="shrink-0 text-xs text-[var(--mute)]">
                       {COL_LABEL[t.col]}
                       {t.dueDate && ` · ${t.dueDate}`}
                     </span>
@@ -133,31 +143,38 @@ export default function BerandaPage() {
         </section>
 
         {/* top 3 */}
-        <section className="rounded-xl border p-4">
-          <div className="mb-2 flex items-center justify-between">
-            <h2 className="font-semibold">Top 3 minggu ini</h2>
-            <Link href={`${base}/leaderboard`} className="text-sm underline">
+        <section className="card space-y-4">
+          <div className="flex items-center justify-between">
+            <h2 className="font-[family-name:var(--font-body)] text-lg font-bold">
+              Top 3 minggu ini
+            </h2>
+            <Link
+              href={`${base}/leaderboard`}
+              className="btn btn-outline btn-sm no-underline"
+            >
               Lihat semua
             </Link>
           </div>
           {data.top3.length === 0 ? (
-            <p className="text-sm text-gray-600">Belum ada XP.</p>
+            <p className="text-sm text-[var(--mute)]">Belum ada XP.</p>
           ) : (
             <ol className="space-y-2">
               {data.top3.map((e) => (
                 <li
                   key={e.user.id}
-                  className="flex items-center justify-between rounded border p-2"
+                  className="flex items-center justify-between rounded-lg border border-[var(--line)] px-3 py-2"
                 >
-                  <span className="flex items-center gap-2">
-                    <span className="w-5 text-center font-bold">{e.rank}</span>
+                  <span className="flex items-center gap-3 text-sm font-medium">
+                    <span className="w-5 text-center font-bold text-[var(--wine)]">
+                      {e.rank}
+                    </span>
                     <span
-                      className="inline-block h-6 w-6 rounded-full"
+                      className="inline-block h-7 w-7 rounded-full"
                       style={{ backgroundColor: e.user.avatarColor }}
                     />
                     {e.user.displayName}
                   </span>
-                  <span className="text-sm font-semibold">{e.xp} XP</span>
+                  <span className="text-sm font-bold">{e.xp} XP</span>
                 </li>
               ))}
             </ol>
@@ -165,10 +182,7 @@ export default function BerandaPage() {
         </section>
       </div>
 
-      <Link
-        href={`${base}/boards`}
-        className="inline-block rounded bg-black px-4 py-2 text-white"
-      >
+      <Link href={`${base}/boards`} className="btn no-underline">
         Buka daftar board
       </Link>
     </div>

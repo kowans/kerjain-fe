@@ -8,6 +8,8 @@ import { pesanError, ROLE_LABEL, toApiError } from "@/lib/helpers";
 import { useMe } from "@/lib/useMe";
 import type { MemberItem, MembersResponse, Role } from "@/lib/types";
 import TidakDitemukan from "@/components/TidakDitemukan";
+import Avatar from "@/components/Avatar";
+import { useConfirm } from "@/components/useConfirm";
 
 const ROLES: Role[] = ["owner", "admin", "member", "viewer"];
 
@@ -15,6 +17,7 @@ export default function MembersPage() {
   const { slug } = useParams<{ slug: string }>();
   const router = useRouter();
   const { me, role } = useMe(slug);
+  const { confirm, confirmDialog } = useConfirm();
 
   const isOwner = role === "owner";
   const canEditDivision = role === "owner" || role === "admin";
@@ -78,7 +81,7 @@ export default function MembersPage() {
     const pesan = self
       ? "Keluar dari organisasi ini?"
       : `Keluarkan ${m.user.displayName}? Kartu miliknya jadi tanpa pemilik.`;
-    if (!window.confirm(pesan)) return;
+    if (!(await confirm(pesan, { title: "Konfirmasi" }))) return;
 
     setActionError("");
     try {
@@ -91,72 +94,94 @@ export default function MembersPage() {
     }
   }
 
-  if (loading) return <p>Memuat...</p>;
+  if (loading) return <p className="text-[var(--mute)]">Memuat...</p>;
   if (error?.status === 404) return <TidakDitemukan />;
-  if (error) return <p className="text-red-600">{error.message}</p>;
+  if (error) return <p className="text-[#a3262f]">{error.message}</p>;
   if (!data) return null;
 
   return (
-    <div className="space-y-4">
-      <div>
-        <h1 className="text-2xl font-bold">Anggota &amp; role</h1>
-        <p className="text-sm text-gray-600">
-          {data.usage.used}
-          {data.usage.limit !== null
-            ? ` dari ${data.usage.limit} anggota`
-            : " anggota (tanpa batas)"}
+    <div className="space-y-6">
+      <div className="space-y-1">
+        <h1 className="text-3xl font-extrabold">Anggota &amp; role</h1>
+        <p className="text-sm text-[var(--mute)]">
+          Terpakai{" "}
+          <span className="font-semibold text-[var(--ink)]">
+            {data.usage.used}
+            {data.usage.limit !== null
+              ? ` dari ${data.usage.limit}`
+              : " (tanpa batas)"}
+          </span>{" "}
+          anggota
         </p>
       </div>
 
       {actionError && (
-        <p className="rounded border border-red-300 bg-red-50 p-2 text-sm text-red-700">
+        <p
+          role="alert"
+          className="rounded-lg border border-[#e7b4b8] bg-[#fbe9ea] px-4 py-2 text-sm font-medium text-[#a3262f]"
+        >
           {actionError}
         </p>
       )}
 
-      <ul className="space-y-2">
+      <ul className="space-y-3">
         {data.items.map((m) => {
           const self = m.user.id === me?.user.id;
           const editing = editingId === m.user.id;
           const bisaKeluarkan = self || isOwner;
 
           return (
-            <li key={m.user.id} className="space-y-2 rounded-lg border p-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
+            <li key={m.user.id} className="card space-y-4 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
                 <Link
                   href={`/o/${slug}/members/${m.user.id}`}
-                  className="flex items-center gap-3"
+                  className="flex items-center gap-3 text-[var(--ink)] no-underline"
                 >
-                  <span
-                    className="inline-block h-8 w-8 rounded-full"
-                    style={{ backgroundColor: m.user.avatarColor }}
+                  <Avatar
+                    name={m.user.displayName}
+                    color={m.user.avatarColor}
+                    size="md"
                   />
-                  <span>
-                    <span className="block font-medium">
+                  <span className="space-y-0.5">
+                    <span className="block font-semibold">
                       {m.user.displayName}
-                      {self && " (kamu)"}
+                      {self && (
+                        <span className="font-normal text-[var(--mute)]">
+                          {" "}
+                          (kamu)
+                        </span>
+                      )}
                     </span>
-                    <span className="block text-xs text-gray-600">
-                      {ROLE_LABEL[m.role]}
-                      {m.division && ` · ${m.division}`}
-                      {m.user.email && ` · ${m.user.email}`}
-                    </span>
+                    {m.user.email && (
+                      <span className="block text-xs text-[var(--mute)]">
+                        {m.user.email}
+                      </span>
+                    )}
                   </span>
                 </Link>
-                <span className="text-xs text-gray-600">
-                  {m.activeTasks} tugas aktif
-                </span>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <span
+                    className={`chip ${m.role === "owner" ? "chip-hot" : ""}`}
+                  >
+                    {ROLE_LABEL[m.role]}
+                  </span>
+                  {m.division && <span className="chip">{m.division}</span>}
+                  <span className="text-xs text-[var(--mute)]">
+                    {m.activeTasks} tugas aktif
+                  </span>
+                </div>
               </div>
 
               {editing ? (
-                <div className="flex flex-wrap items-end gap-2">
+                <div className="flex flex-wrap items-end gap-3 border-t border-[var(--line)] pt-4">
                   {isOwner && (
                     <div className="space-y-1">
-                      <label className="text-xs">Role</label>
+                      <label className="text-sm font-medium">Role</label>
                       <select
                         value={editRole}
                         onChange={(e) => setEditRole(e.target.value as Role)}
-                        className="block rounded border p-1 text-sm"
+                        className="block h-10 text-sm"
                       >
                         {ROLES.map((r) => (
                           <option key={r} value={r}>
@@ -167,50 +192,56 @@ export default function MembersPage() {
                     </div>
                   )}
                   <div className="space-y-1">
-                    <label className="text-xs">Divisi</label>
+                    <label className="text-sm font-medium">Divisi</label>
                     <input
                       type="text"
                       value={editDivision}
                       onChange={(e) => setEditDivision(e.target.value)}
                       placeholder="Contoh: Publikasi"
-                      className="block rounded border p-1 text-sm"
+                      className="block h-10 text-sm"
                     />
                   </div>
                   <button
                     onClick={() => simpanEdit(m)}
                     disabled={saving}
-                    className="rounded bg-black px-3 py-1 text-sm text-white disabled:opacity-50"
+                    className="btn disabled:opacity-50"
                   >
                     {saving ? "Menyimpan..." : "Simpan"}
                   </button>
                   <button
                     onClick={() => setEditingId(null)}
-                    className="text-sm underline"
+                    className="btn btn-outline"
                   >
                     Batal
                   </button>
                 </div>
               ) : (
-                <div className="flex items-center gap-3 text-sm">
-                  {canEditDivision && (
-                    <button onClick={() => mulaiEdit(m)} className="underline">
-                      Ubah
-                    </button>
-                  )}
-                  {bisaKeluarkan && (
-                    <button
-                      onClick={() => keluarkan(m, self)}
-                      className="text-red-600 underline"
-                    >
-                      {self ? "Keluar" : "Keluarkan"}
-                    </button>
-                  )}
-                </div>
+                (canEditDivision || bisaKeluarkan) && (
+                  <div className="flex items-center gap-2 border-t border-[var(--line)] pt-4">
+                    {canEditDivision && (
+                      <button
+                        onClick={() => mulaiEdit(m)}
+                        className="btn btn-outline btn-sm"
+                      >
+                        Ubah
+                      </button>
+                    )}
+                    {bisaKeluarkan && (
+                      <button
+                        onClick={() => keluarkan(m, self)}
+                        className="btn btn-danger btn-sm"
+                      >
+                        {self ? "Keluar" : "Keluarkan"}
+                      </button>
+                    )}
+                  </div>
+                )
               )}
             </li>
           );
         })}
       </ul>
+      {confirmDialog}
     </div>
   );
 }

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { api, ApiError, clearToken, getToken } from "@/lib/api";
 import type { MeResponse } from "@/lib/types";
+import Logo from "@/components/Logo";
 
 const ROLE_LABEL: Record<string, string> = {
   owner: "Ketua",
@@ -66,70 +67,88 @@ export default function OrgsPage() {
     router.push("/masuk");
   }
 
-  if (loading) return <main className="p-6">Memuat...</main>;
-  if (error) return <main className="p-6 text-red-600">{error}</main>;
+  if (loading)
+    return <main className="p-6 text-[var(--mute)]">Memuat...</main>;
+  if (error) return <main className="p-6 text-[#a3262f]">{error}</main>;
 
   return (
-    <main className="mx-auto max-w-xl space-y-6 p-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold">Pilih organisasi</h1>
-          <p className="text-sm text-gray-600">
+    <main className="min-h-screen">
+      <header className="flex h-20 items-center justify-between border-b border-[var(--line)] bg-white px-6 md:px-10">
+        <Logo className="text-4xl" />
+        <div className="flex items-center gap-3">
+          <span className="hidden text-sm font-medium md:inline">
+            {me?.user.displayName}
+          </span>
+          <button onClick={handleLogout} className="btn btn-outline">
+            Keluar
+          </button>
+        </div>
+      </header>
+
+      <div className="mx-auto max-w-2xl space-y-8 px-6 py-10">
+        <div className="space-y-1">
+          <h1 className="text-3xl font-extrabold">Pilih organisasi</h1>
+          <p className="text-sm text-[var(--mute)]">
             Halo, {me?.user.displayName}
           </p>
         </div>
-        <button onClick={handleLogout} className="text-sm underline">
-          Keluar
-        </button>
-      </div>
 
-      <section className="space-y-2">
-        {me?.memberships.length === 0 && (
-          <p className="text-sm text-gray-600">
-            Kamu belum tergabung di organisasi mana pun. Buat baru atau gabung
-            lewat kode undangan.
-          </p>
-        )}
-        {me?.memberships.map((m) => (
-          <Link
-            key={m.org.id}
-            href={`/o/${m.org.slug}`}
-            className="flex items-center justify-between rounded-lg border p-4 hover:bg-gray-50"
+        <section className="space-y-3">
+          {me?.memberships.length === 0 && (
+            <p className="text-sm text-[var(--mute)]">
+              Kamu belum tergabung di organisasi mana pun. Buat baru atau gabung
+              lewat kode undangan.
+            </p>
+          )}
+          {me?.memberships.map((m) => (
+            <Link
+              key={m.org.id}
+              href={`/o/${m.org.slug}`}
+              className="card flex items-center justify-between gap-3 text-[var(--ink)] no-underline hover:bg-[var(--soft)]"
+            >
+              <span className="font-semibold">{m.org.name}</span>
+              <span className="flex items-center gap-2">
+                <span className="chip">{ROLE_LABEL[m.role]}</span>
+                <span className="chip capitalize">{m.org.plan}</span>
+              </span>
+            </Link>
+          ))}
+        </section>
+
+        <Link href="/orgs/baru" className="btn h-11 w-full no-underline">
+          + Buat organisasi baru
+        </Link>
+
+        <form onSubmit={handleJoin} className="card space-y-3">
+          <h2 className="font-[family-name:var(--font-body)] text-lg font-bold">
+            Gabung lewat kode undangan
+          </h2>
+          <input
+            type="text"
+            placeholder="Contoh: FESBUD-7Q2K"
+            aria-label="Kode undangan"
+            value={code}
+            onChange={(e) => setCode(e.target.value)}
+            className="w-full"
+            required
+          />
+          {joinError && (
+            <p
+              role="alert"
+              className="rounded-lg border border-[#e7b4b8] bg-[#fbe9ea] px-4 py-2 text-sm font-medium text-[#a3262f]"
+            >
+              {joinError}
+            </p>
+          )}
+          <button
+            type="submit"
+            disabled={joining}
+            className="btn btn-outline w-full disabled:opacity-50"
           >
-            <span className="font-medium">{m.org.name}</span>
-            <span className="text-xs text-gray-600">
-              {ROLE_LABEL[m.role]} · {m.org.plan}
-            </span>
-          </Link>
-        ))}
-      </section>
-
-      <Link
-        href="/orgs/baru"
-        className="block rounded bg-black p-2 text-center text-white"
-      >
-        Buat organisasi baru
-      </Link>
-
-      <form onSubmit={handleJoin} className="space-y-2 rounded-lg border p-4">
-        <h2 className="font-semibold">Gabung lewat kode undangan</h2>
-        <input
-          type="text"
-          placeholder="Contoh: FESBUD-7Q2K"
-          value={code}
-          onChange={(e) => setCode(e.target.value)}
-          className="w-full rounded border p-2"
-          required
-        />
-        {joinError && <p className="text-sm text-red-600">{joinError}</p>}
-        <button
-          type="submit"
-          disabled={joining}
-          className="w-full rounded border p-2 disabled:opacity-50"
-        >
-          {joining ? "Memproses..." : "Gabung"}
-        </button>
-      </form>
+            {joining ? "Memproses..." : "Gabung"}
+          </button>
+        </form>
+      </div>
     </main>
   );
 }

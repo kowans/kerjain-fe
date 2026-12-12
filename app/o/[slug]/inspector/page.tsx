@@ -36,11 +36,11 @@ export default function InspectorPage() {
   }, [load]);
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div>
-          <h1 className="text-2xl font-bold">Isolation Inspector</h1>
-          <p className="text-sm text-gray-600">
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="space-y-1">
+          <h1 className="text-3xl font-extrabold">Isolation Inspector</h1>
+          <p className="text-sm text-[var(--mute)]">
             Bukti bahwa database membatasi data per tenant (Row Level
             Security).
           </p>
@@ -48,22 +48,24 @@ export default function InspectorPage() {
         <button
           onClick={load}
           disabled={loading}
-          className="rounded border px-3 py-1 text-sm disabled:opacity-50"
+          className="btn btn-outline disabled:opacity-50"
         >
           {loading ? "Memuat..." : "Muat ulang"}
         </button>
       </div>
 
       {pesan && (
-        <p className="rounded border border-amber-300 bg-amber-50 p-3 text-sm">
+        <p className="rounded-lg border border-[#d9bfb2] bg-[#f5ebe6] px-4 py-3 text-sm">
           {pesan}
         </p>
       )}
 
       {data && (
         <>
-          <section className="space-y-1 rounded-xl border p-4 text-sm">
-            <h2 className="font-semibold">Sesi saat ini</h2>
+          <section className="card space-y-2 text-sm">
+            <h2 className="font-[family-name:var(--font-body)] text-lg font-bold">
+              Sesi saat ini
+            </h2>
             <p>
               Organisasi: <b>{data.org.name}</b>
             </p>
@@ -72,7 +74,8 @@ export default function InspectorPage() {
               {ROLE_LABEL[data.me.role]})
             </p>
             <p>
-              Role database: <span className="font-mono">{data.session.dbRole}</span>
+              Role database:{" "}
+              <span className="font-mono">{data.session.dbRole}</span>
             </p>
             <p>
               Tenant aktif di sesi database:{" "}
@@ -81,34 +84,39 @@ export default function InspectorPage() {
             <p>
               RLS:{" "}
               {data.session.rlsEnabled ? (
-                <b className="text-green-700">✓ aktif</b>
+                <b className="text-[var(--ok-text)]">✓ aktif</b>
               ) : (
-                <b className="text-red-700">✗ nonaktif</b>
+                <b className="text-[#a3262f]">✗ nonaktif</b>
               )}
             </p>
           </section>
 
-          <section className="space-y-3 rounded-xl border p-4">
-            <h2 className="font-semibold">Baris yang terlihat vs total di database</h2>
+          <section className="card space-y-5">
+            <h2 className="font-[family-name:var(--font-body)] text-lg font-bold">
+              Baris yang terlihat vs total di database
+            </h2>
             {data.tables.map((t) => {
               const tersembunyi = Math.max(0, t.totalInDb - t.visible);
               const persen =
                 t.totalInDb > 0 ? (t.visible / t.totalInDb) * 100 : 100;
               return (
-                <div key={t.name} className="space-y-1">
+                <div key={t.name} className="space-y-1.5">
                   <div className="flex items-center justify-between text-sm">
                     <span className="font-mono">{t.name}</span>
                     <span>
                       <b>{t.visible}</b> terlihat dari {t.totalInDb} baris
                     </span>
                   </div>
-                  <div className="h-2 w-full rounded bg-red-200">
+                  <div
+                    className="h-2.5 w-full overflow-hidden rounded-full bg-[#f0c9cd]"
+                    aria-hidden="true"
+                  >
                     <div
-                      className="h-2 rounded bg-green-600"
+                      className="h-2.5 rounded-full bg-[var(--calliste)]"
                       style={{ width: `${persen}%` }}
                     />
                   </div>
-                  <p className="text-xs text-gray-600">
+                  <p className="text-xs text-[var(--mute)]">
                     {tersembunyi} baris milik tenant lain disembunyikan oleh
                     RLS.
                   </p>
@@ -117,18 +125,22 @@ export default function InspectorPage() {
             })}
           </section>
 
-          <section className="space-y-1 rounded-xl border p-4 text-sm">
-            <h2 className="font-semibold">Percobaan akses terakhir yang ditolak</h2>
+          <section className="card space-y-2 text-sm">
+            <h2 className="font-[family-name:var(--font-body)] text-lg font-bold">
+              Percobaan akses terakhir yang ditolak
+            </h2>
             {data.lastDenied ? (
               <>
-                <p className="font-mono text-xs">{data.lastDenied.path}</p>
-                <p className="text-xs text-gray-600">
+                <p className="rounded-lg border border-[#e7b4b8] bg-[#fbe9ea] px-3 py-2 font-mono text-xs text-[#a3262f]">
+                  {data.lastDenied.path}
+                </p>
+                <p className="text-xs text-[var(--mute)]">
                   Status {data.lastDenied.status} ·{" "}
                   {formatWaktu(data.lastDenied.at)}
                 </p>
               </>
             ) : (
-              <p className="text-xs text-gray-600">
+              <p className="text-xs text-[var(--mute)]">
                 Belum ada percobaan akses yang ditolak.
               </p>
             )}

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import Logo from "@/components/Logo";
 import { useParams, usePathname, useRouter } from "next/navigation";
 import { api, clearToken, getToken } from "@/lib/api";
 import { formatWaktu } from "@/lib/helpers";
@@ -112,12 +113,21 @@ export default function TenantShell({
   const unread = notif?.unreadCount ?? 0;
   const items = notif?.items ?? [];
 
+  // inisial untuk avatar, misal "Danu Pratama" -> "DP"
+  const initials = (me?.user.displayName ?? "")
+    .split(" ")
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((s) => s[0])
+    .join("")
+    .toUpperCase();
+
   return (
     <div className="min-h-screen">
-      <header className="border-b">
-        <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-3 p-3">
-          <Link href="/orgs" className="font-bold">
-            Kerjain
+      <header className="border-b border-[var(--line)] bg-white">
+        <div className="flex h-20 w-full items-center gap-5 px-6 md:px-10">
+          <Link href="/orgs" aria-label="Kerjain, ke daftar organisasi">
+            <Logo />
           </Link>
 
           {/* ganti tenant */}
@@ -127,7 +137,8 @@ export default function TenantShell({
               if (e.target.value === "__semua") router.push("/orgs");
               else router.push(`/o/${e.target.value}`);
             }}
-            className="rounded border p-1 text-sm"
+            aria-label="Pilih organisasi"
+            className="h-10 min-w-0 max-w-[320px] rounded-lg border border-[#c9bcb6] bg-white px-3 text-sm font-medium"
           >
             {me?.memberships.map((m) => (
               <option key={m.org.id} value={m.org.slug}>
@@ -141,30 +152,44 @@ export default function TenantShell({
             <option value="__semua">Semua organisasi…</option>
           </select>
 
-          <div className="ml-auto flex items-center gap-3 text-sm">
+          <div className="ml-auto flex items-center gap-3">
             {/* lonceng notifikasi */}
             <div className="relative">
               <button
                 onClick={() => setBellOpen((v) => !v)}
-                className="relative rounded border px-2 py-1"
+                className="btn btn-outline relative w-10 px-0"
                 aria-label="Notifikasi"
+                aria-expanded={bellOpen}
               >
-                🔔
+                <svg
+                  width="20"
+                  height="20"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
+                  <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
+                </svg>
                 {unread > 0 && (
-                  <span className="absolute -right-2 -top-2 rounded-full bg-red-600 px-1.5 text-xs text-white">
+                  <span className="absolute -right-1.5 -top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-[var(--wine)] px-1 text-xs font-bold text-white">
                     {unread}
                   </span>
                 )}
               </button>
 
               {bellOpen && (
-                <div className="absolute right-0 z-30 mt-2 w-80 rounded-lg border bg-white p-2 shadow-lg">
-                  <div className="flex items-center justify-between px-1 pb-2">
+                <div className="absolute right-0 z-30 mt-2 w-96 max-w-[90vw] rounded-xl border border-[var(--line)] bg-white p-3 shadow-lg">
+                  <div className="flex items-center justify-between pb-2">
                     <span className="text-sm font-semibold">Notifikasi</span>
                     {unread > 0 && (
                       <button
                         onClick={tandaiSemua}
-                        className="text-xs underline"
+                        className="btn btn-ghost btn-sm"
                       >
                         Tandai semua dibaca
                       </button>
@@ -172,26 +197,26 @@ export default function TenantShell({
                   </div>
 
                   {items.length === 0 ? (
-                    <p className="p-2 text-xs text-gray-600">
+                    <p className="px-1 py-3 text-sm text-[var(--mute)]">
                       Belum ada notifikasi.
                     </p>
                   ) : (
-                    <ul className="max-h-80 space-y-1 overflow-y-auto">
+                    <ul className="max-h-96 space-y-1 overflow-y-auto">
                       {items.map((n) => (
                         <li key={n.id}>
                           <button
                             onClick={() => bukaNotif(n)}
-                            className={`w-full rounded p-2 text-left text-xs hover:bg-gray-50 ${
-                              n.readAt ? "" : "bg-amber-50"
+                            className={`w-full rounded-lg px-3 py-2 text-left text-sm hover:bg-[var(--soft)] ${
+                              n.readAt ? "" : "bg-[#f7e6e8]"
                             }`}
                           >
-                            <span className="block font-medium">
+                            <span className="block font-semibold">
                               {n.from.displayName} mencolek kamu
                             </span>
-                            <span className="block text-gray-600">
+                            <span className="block text-[var(--mute)]">
                               {n.message}
                             </span>
-                            <span className="block text-gray-500">
+                            <span className="block text-xs text-[var(--mute)]">
                               {formatWaktu(n.createdAt)}
                             </span>
                           </button>
@@ -203,20 +228,34 @@ export default function TenantShell({
               )}
             </div>
 
-            <span className="text-gray-600">{me?.user.displayName}</span>
-            <button onClick={handleLogout} className="underline">
+            {/* akun */}
+            <div className="flex items-center gap-2">
+              <span
+                className="flex h-9 w-9 items-center justify-center rounded-full bg-[var(--apricot)] text-sm font-bold text-[var(--ink)]"
+                aria-hidden="true"
+              >
+                {initials}
+              </span>
+              <span className="hidden text-sm font-medium md:inline">
+                {me?.user.displayName}
+              </span>
+            </div>
+            <button onClick={handleLogout} className="btn btn-outline">
               Keluar
             </button>
           </div>
         </div>
 
-        <nav className="mx-auto flex max-w-5xl gap-1 overflow-x-auto px-3 pb-2 text-sm">
+        <nav className="flex h-[60px] w-full items-center gap-1 overflow-x-auto px-6 md:px-10">
           {links.map((l) => (
             <Link
               key={l.href}
               href={l.href}
-              className={`rounded px-3 py-1 ${
-                isActive(l.href) ? "bg-black text-white" : "hover:bg-gray-100"
+              aria-current={isActive(l.href) ? "page" : undefined}
+              className={`inline-flex h-9 items-center whitespace-nowrap rounded-lg px-4 text-sm font-medium no-underline ${
+                isActive(l.href)
+                  ? "bg-[var(--wine)] text-white"
+                  : "text-[var(--ink)] hover:bg-[var(--soft)]"
               }`}
             >
               {l.label}
@@ -225,7 +264,7 @@ export default function TenantShell({
         </nav>
       </header>
 
-      <main className="mx-auto max-w-5xl p-4">{children}</main>
+      <main className="w-full px-6 py-8 md:px-10">{children}</main>
     </div>
   );
 }

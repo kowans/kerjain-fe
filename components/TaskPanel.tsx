@@ -105,16 +105,15 @@ export default function TaskPanel({
     }
 
     setSaving(true);
-    try {
-      await api<Task>(`/o/${slug}/tasks/${taskId}`, { method: "PATCH", body });
-      setSaveMsg("Perubahan disimpan.");
-      await load();
-      onChanged();
-    } catch (err) {
-      setSaveError(pesanError(err));
-    } finally {
-      setSaving(false);
-    }
+        try {
+        await api<Task>(`/o/${slug}/tasks/${taskId}`, { method: "PATCH", body });
+        onChanged();
+        onClose();
+        } catch (err) {
+        setSaveError(pesanError(err));
+        } finally {
+        setSaving(false);
+        }
   }
 
   async function handleNudge() {
@@ -147,188 +146,219 @@ export default function TaskPanel({
     task.assignee.id !== myUserId;
 
   return (
-    <div className="fixed inset-0 z-40 flex justify-end bg-black/30" onClick={onClose}>
+    <div
+        className="fixed inset-0 z-40 flex items-center justify-center bg-[rgba(42,16,23,0.4)] p-4"
+        onClick={onClose}
+    >
       <aside
-        className="h-full w-full max-w-md space-y-4 overflow-y-auto bg-white p-4"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Detail tugas"
+        className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between">
-          <h2 className="text-lg font-bold">Detail tugas</h2>
-          <button onClick={onClose} className="text-sm underline">
+        {/* header panel, tetap terlihat saat isi digulir */}
+        <div className="sticky top-0 z-10 flex items-center justify-between border-b border-[var(--line)] bg-white px-6 py-4">
+          <h2 className="text-xl font-extrabold">Detail tugas</h2>
+          <button onClick={onClose} className="btn btn-outline btn-sm">
             Tutup
           </button>
         </div>
 
-        {loading && <p>Memuat...</p>}
-        {loadError && <p className="text-red-600">{loadError}</p>}
+        <div className="space-y-6 px-6 py-6">
+          {loading && <p className="text-[var(--mute)]">Memuat...</p>}
+          {loadError && <p className="text-[#a3262f]">{loadError}</p>}
 
-        {task && (
-          <>
-            <p className="text-xs text-gray-600">
-              Kolom: {COL_LABEL[task.col] ?? task.col}
-              {task.late && " · Telat"}
-              {task.hot && " · 🔥 Mendesak"}
-            </p>
-
-            {/* edit tugas */}
-            <form onSubmit={handleSave} className="space-y-3">
-              <div className="space-y-1">
-                <label className="text-sm">Judul</label>
-                <input
-                  type="text"
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  disabled={!canEdit}
-                  className="w-full rounded border p-2 disabled:bg-gray-50"
-                  required
-                />
+          {task && (
+            <>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="chip">
+                  {COL_LABEL[task.col] ?? task.col}
+                </span>
+                {task.late && <span className="chip chip-hot">Telat</span>}
+                {task.hot && <span className="chip chip-hot">Segera</span>}
               </div>
 
-              <div className="space-y-1">
-                <label className="text-sm">Deskripsi</label>
-                <textarea
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  disabled={!canEdit}
-                  rows={3}
-                  className="w-full rounded border p-2 disabled:bg-gray-50"
-                />
-              </div>
-
-              <div className="grid gap-3 md:grid-cols-2">
+              {/* edit tugas */}
+              <form onSubmit={handleSave} className="space-y-4">
                 <div className="space-y-1">
-                  <label className="text-sm">Ukuran</label>
-                  <select
-                    value={size}
-                    onChange={(e) => setSize(e.target.value as "S" | "M" | "L")}
+                  <label className="text-sm font-medium">Judul</label>
+                  <input
+                    type="text"
+                    value={title}
+                    onChange={(e) => setTitle(e.target.value)}
                     disabled={!canEdit}
-                    className="w-full rounded border p-2 disabled:bg-gray-50"
+                    className="w-full disabled:bg-[var(--soft)]"
+                    required
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-sm font-medium">Deskripsi</label>
+                  <textarea
+                    value={description}
+                    onChange={(e) => setDescription(e.target.value)}
+                    disabled={!canEdit}
+                    rows={3}
+                    className="w-full disabled:bg-[var(--soft)]"
+                  />
+                </div>
+
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div className="space-y-1">
+                    <label className="text-sm font-medium">Ukuran</label>
+                    <select
+                      value={size}
+                      onChange={(e) =>
+                        setSize(e.target.value as "S" | "M" | "L")
+                      }
+                      disabled={!canEdit}
+                      className="w-full disabled:bg-[var(--soft)]"
+                    >
+                      <option value="S">S (10 XP)</option>
+                      <option value="M">M (25 XP)</option>
+                      <option value="L">L (50 XP)</option>
+                    </select>
+                  </div>
+
+                  <div className="space-y-1">
+                    <label className="text-sm font-medium">Deadline</label>
+                    <input
+                      type="date"
+                      value={dueDate}
+                      onChange={(e) => setDueDate(e.target.value)}
+                      disabled={!canEdit}
+                      className="w-full disabled:bg-[var(--soft)]"
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-sm font-medium">Pemilik</label>
+                  <select
+                    value={assigneeId}
+                    onChange={(e) => setAssigneeId(e.target.value)}
+                    disabled={!canEdit}
+                    className="w-full disabled:bg-[var(--soft)]"
                   >
-                    <option value="S">S (10 XP)</option>
-                    <option value="M">M (25 XP)</option>
-                    <option value="L">L (50 XP)</option>
+                    <option value="">Belum ada pemilik</option>
+                    {members.map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {m.displayName}
+                      </option>
+                    ))}
                   </select>
                 </div>
 
-                <div className="space-y-1">
-                  <label className="text-sm">Deadline</label>
-                  <input
-                    type="date"
-                    value={dueDate}
-                    onChange={(e) => setDueDate(e.target.value)}
-                    disabled={!canEdit}
-                    className="w-full rounded border p-2 disabled:bg-gray-50"
-                  />
-                </div>
-              </div>
-
-              <div className="space-y-1">
-                <label className="text-sm">Pemilik</label>
-                <select
-                  value={assigneeId}
-                  onChange={(e) => setAssigneeId(e.target.value)}
-                  disabled={!canEdit}
-                  className="w-full rounded border p-2 disabled:bg-gray-50"
-                >
-                  <option value="">Belum ada pemilik</option>
-                  {members.map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {m.displayName}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              {saveMsg && <p className="text-sm text-green-700">{saveMsg}</p>}
-              {saveError && <p className="text-sm text-red-600">{saveError}</p>}
-
-              {canEdit ? (
-                <button
-                  type="submit"
-                  disabled={saving}
-                  className="rounded bg-black px-4 py-2 text-sm text-white disabled:opacity-50"
-                >
-                  {saving ? "Menyimpan..." : "Simpan perubahan"}
-                </button>
-              ) : (
-                <p className="text-xs text-gray-600">
-                  Kamu Pembina, jadi hanya bisa melihat.
-                </p>
-              )}
-            </form>
-
-            {/* colek */}
-            <section className="space-y-2 rounded-xl border p-3">
-              <h3 className="font-semibold">Colek pemilik</h3>
-              {bisaColek ? (
-                <>
-                  <p className="text-xs text-gray-600">
-                    Sudah dicolek {task.nudgesToday} kali hari ini (maksimal 3
-                    per kartu).
+                {saveMsg && (
+                  <p className="text-sm font-medium text-[var(--ok-text)]">
+                    {saveMsg}
                   </p>
-                  <input
-                    type="text"
-                    value={nudgeMessage}
-                    onChange={(e) => setNudgeMessage(e.target.value)}
-                    placeholder="Pesan (kosongkan untuk pesan acak)"
-                    className="w-full rounded border p-2 text-sm"
-                  />
-                  {nudgeMsg && (
-                    <p className="text-sm text-green-700">{nudgeMsg}</p>
-                  )}
-                  {nudgeError && (
-                    <p className="text-sm text-red-600">{nudgeError}</p>
-                  )}
-                  <button
-                    onClick={handleNudge}
-                    disabled={nudging}
-                    className="rounded border px-3 py-1 text-sm disabled:opacity-50"
-                  >
-                    {nudging ? "Mengirim..." : "Colek"}
-                  </button>
-                </>
-              ) : (
-                <p className="text-xs text-gray-600">
-                  Colek hanya untuk kartu yang punya pemilik lain dan belum
-                  beres.
-                </p>
-              )}
-            </section>
+                )}
+                {saveError && (
+                  <p className="text-sm font-medium text-[#a3262f]">
+                    {saveError}
+                  </p>
+                )}
 
-            {/* riwayat */}
-            <section className="space-y-2">
-              <h3 className="font-semibold">Riwayat kartu</h3>
-              {task.history.length === 0 ? (
-                <p className="text-xs text-gray-600">Belum ada riwayat.</p>
-              ) : (
-                <ul className="space-y-2">
-                  {task.history.map((h, i) => {
-                    const detail = ringkas(h);
-                    return (
-                      <li
-                        key={h.id ?? i}
-                        className="rounded border p-2 text-xs"
-                      >
-                        <div className="flex justify-between gap-2">
-                          <span className="font-medium">
-                            {ACTION_LABEL[h.action] ?? h.action}
-                          </span>
-                          <span className="text-gray-600">
-                            {formatWaktu(h.createdAt)}
-                          </span>
-                        </div>
-                        <p className="text-gray-600">
-                          {h.actor ? h.actor.displayName : "Sistem"}
-                          {detail && ` · ${detail}`}
-                        </p>
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-            </section>
-          </>
-        )}
+                {canEdit ? (
+                  <button
+                    type="submit"
+                    disabled={saving}
+                    className="btn disabled:opacity-50"
+                  >
+                    {saving ? "Menyimpan..." : "Simpan perubahan"}
+                  </button>
+                ) : (
+                  <p className="text-sm text-[var(--mute)]">
+                    Kamu Pembina, jadi hanya bisa melihat.
+                  </p>
+                )}
+              </form>
+
+              {/* colek */}
+              <section className="space-y-3 rounded-xl bg-[var(--soft)] p-4">
+                <h3 className="font-[family-name:var(--font-body)] text-base font-bold">
+                  Colek pemilik
+                </h3>
+                {bisaColek ? (
+                  <>
+                    <p className="text-xs text-[var(--mute)]">
+                      Sudah dicolek {task.nudgesToday} kali hari ini (maksimal 3
+                      per kartu).
+                    </p>
+                    <input
+                      type="text"
+                      value={nudgeMessage}
+                      onChange={(e) => setNudgeMessage(e.target.value)}
+                      placeholder="Pesan (kosongkan untuk pesan acak)"
+                      className="w-full text-sm"
+                    />
+                    {nudgeMsg && (
+                      <p className="text-sm font-medium text-[var(--ok-text)]">
+                        {nudgeMsg}
+                      </p>
+                    )}
+                    {nudgeError && (
+                      <p className="text-sm font-medium text-[#a3262f]">
+                        {nudgeError}
+                      </p>
+                    )}
+                    <button
+                      onClick={handleNudge}
+                      disabled={nudging}
+                      className="btn btn-outline disabled:opacity-50"
+                    >
+                      {nudging ? "Mengirim..." : "Colek"}
+                    </button>
+                  </>
+                ) : (
+                  <p className="text-xs text-[var(--mute)]">
+                    Colek hanya untuk kartu yang punya pemilik lain dan belum
+                    beres.
+                  </p>
+                )}
+              </section>
+
+              {/* riwayat */}
+              <section className="space-y-3">
+                <h3 className="font-[family-name:var(--font-body)] text-base font-bold">
+                  Riwayat kartu
+                </h3>
+                {task.history.length === 0 ? (
+                  <p className="text-sm text-[var(--mute)]">
+                    Belum ada riwayat.
+                  </p>
+                ) : (
+                  <ul className="space-y-2">
+                    {task.history.map((h, i) => {
+                      const detail = ringkas(h);
+                      return (
+                        <li
+                          key={h.id ?? i}
+                          className="rounded-lg border border-[var(--line)] px-3 py-2 text-xs"
+                        >
+                          <div className="flex justify-between gap-2">
+                            <span className="font-semibold">
+                              {ACTION_LABEL[h.action] ?? h.action}
+                            </span>
+                            <span className="text-[var(--mute)]">
+                              {formatWaktu(h.createdAt)}
+                            </span>
+                          </div>
+                          <p className="mt-0.5 text-[var(--mute)]">
+                            {h.actor ? h.actor.displayName : "Sistem"}
+                            {detail && ` · ${detail}`}
+                          </p>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </section>
+            </>
+          )}
+        </div>
       </aside>
     </div>
   );

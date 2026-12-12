@@ -102,13 +102,14 @@ export default function LogPage() {
   if (error?.status === 404) return <TidakDitemukan />;
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-2xl font-bold">Log aktivitas</h1>
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <h1 className="text-3xl font-extrabold">Log aktivitas</h1>
         <select
           value={action}
           onChange={(e) => setAction(e.target.value)}
-          className="rounded border p-1 text-sm"
+          aria-label="Filter aksi"
+          className="h-10 text-sm"
         >
           <option value="">Semua aksi</option>
           {Object.entries(ACTION_LABEL).map(([k, label]) => (
@@ -119,11 +120,11 @@ export default function LogPage() {
         </select>
       </div>
 
-      {loading && <p>Memuat...</p>}
-      {error && <p className="text-red-600">{error.message}</p>}
+      {loading && <p className="text-[var(--mute)]">Memuat...</p>}
+      {error && <p className="text-[#a3262f]">{error.message}</p>}
 
       {!loading && !error && items.length === 0 && (
-        <p className="text-sm text-gray-600">Belum ada aktivitas.</p>
+        <p className="text-sm text-[var(--mute)]">Belum ada aktivitas.</p>
       )}
 
       <ul className="space-y-2">
@@ -134,23 +135,27 @@ export default function LogPage() {
           return (
             <li
               key={it.id}
-              className={`rounded-lg border p-3 text-sm ${
+              className={`rounded-lg border px-4 py-3 text-sm ${
                 bahaya
-                  ? "border-red-300 bg-red-50"
+                  ? "border-[#e7b4b8] bg-[#fbe9ea]"
                   : peringatan
-                  ? "border-amber-300 bg-amber-50"
-                  : ""
+                  ? "border-[#d9bfb2] bg-[#f5ebe6]"
+                  : "border-[var(--line)] bg-white"
               }`}
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="font-medium">
+                <span
+                  className={`font-semibold ${
+                    bahaya ? "text-[#a3262f]" : ""
+                  }`}
+                >
                   {ACTION_LABEL[it.action] ?? it.action}
                 </span>
-                <span className="text-xs text-gray-600">
+                <span className="text-xs text-[var(--mute)]">
                   {formatWaktu(it.createdAt)}
                 </span>
               </div>
-              <p className="text-xs text-gray-600">
+              <p className="mt-0.5 text-xs text-[var(--mute)]">
                 {it.actor ? it.actor.displayName : "Sistem"}
                 {detail && ` · ${detail}`}
               </p>
@@ -159,13 +164,15 @@ export default function LogPage() {
         })}
       </ul>
 
-      {moreError && <p className="text-sm text-red-600">{moreError}</p>}
+      {moreError && (
+        <p className="text-sm font-medium text-[#a3262f]">{moreError}</p>
+      )}
 
       {nextCursor !== null && (
         <button
           onClick={muatLagi}
           disabled={loadingMore}
-          className="rounded border px-4 py-2 text-sm disabled:opacity-50"
+          className="btn btn-outline disabled:opacity-50"
         >
           {loadingMore ? "Memuat..." : "Muat lebih banyak"}
         </button>

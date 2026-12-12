@@ -7,7 +7,11 @@ export default function TenantLayout({
   children: React.ReactNode;
 }) {
   return (
-    <Suspense fallback={<p className="p-4">Memuat...</p>}>
+    <Suspense
+        fallback={
+            <p className="px-6 py-8 text-[var(--mute)] md:px-10">Memuat...</p>
+        }
+        >
       <TenantShell>{children}</TenantShell>
     </Suspense>
   );

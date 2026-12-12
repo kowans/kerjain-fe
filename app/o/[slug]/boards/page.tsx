@@ -6,6 +6,7 @@ import { useParams } from "next/navigation";
 import { api, ApiError } from "@/lib/api";
 import type { Board, BoardsResponse, Col, MeResponse } from "@/lib/types";
 import TidakDitemukan from "@/components/TidakDitemukan";
+import { useConfirm } from "@/components/useConfirm";
 
 const COL_LABEL: Record<Col, string> = {
   ide: "Ide",
@@ -34,6 +35,7 @@ function labelHari(b: Board) {
 
 export default function BoardsPage() {
   const { slug } = useParams<{ slug: string }>();
+  const { confirm, confirmDialog } = useConfirm();
 
   const [data, setData] = useState<BoardsResponse | null>(null);
   const [role, setRole] = useState<string | null>(null);
@@ -113,7 +115,13 @@ export default function BoardsPage() {
   async function handleArchive(b: Board, archived: boolean) {
     if (
       archived &&
-      !window.confirm(`Arsipkan board "${b.name}"? Kuota board akan kembali tersedia.`)
+      !(await confirm(
+        `Arsipkan board "${b.name}"? Kuota board akan kembali tersedia.`,
+        {
+          title: "Arsipkan board?",
+          confirmLabel: "Arsipkan",
+        }
+      ))
     ) {
       return;
     }
@@ -135,16 +143,19 @@ export default function BoardsPage() {
     data && data.usage.limit !== null && data.usage.used >= data.usage.limit;
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h1 className="text-2xl font-bold">Board</h1>
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="space-y-1">
+          <h1 className="text-3xl font-extrabold">Board</h1>
           {data && !showArchived && (
-            <p className="text-sm text-gray-600">
-              Terpakai {data.usage.used}
-              {data.usage.limit !== null
-                ? ` dari ${data.usage.limit}`
-                : " (tanpa batas)"}{" "}
+            <p className="text-sm text-[var(--mute)]">
+              Terpakai{" "}
+              <span className="font-semibold text-[var(--ink)]">
+                {data.usage.used}
+                {data.usage.limit !== null
+                  ? ` dari ${data.usage.limit}`
+                  : " (tanpa batas)"}
+              </span>{" "}
               board aktif
             </p>
           )}
@@ -153,7 +164,7 @@ export default function BoardsPage() {
         <div className="flex items-center gap-2">
           <button
             onClick={() => setShowArchived((v) => !v)}
-            className="rounded border px-3 py-1 text-sm"
+            className="btn btn-outline"
           >
             {showArchived ? "Lihat board aktif" : "Lihat arsip"}
           </button>
@@ -163,9 +174,9 @@ export default function BoardsPage() {
                 setFormOpen((v) => !v);
                 setFormError("");
               }}
-              className="rounded bg-black px-3 py-1 text-sm text-white"
+              className={formOpen ? "btn btn-outline" : "btn"}
             >
-              {formOpen ? "Tutup" : "Buat board"}
+              {formOpen ? "Tutup" : "+ Buat board"}
             </button>
           )}
         </div>
@@ -173,17 +184,17 @@ export default function BoardsPage() {
 
       {/* info untuk yang tidak boleh buat board */}
       {role && !canManage && !showArchived && (
-        <p className="text-sm text-gray-600">
+        <p className="text-sm text-[var(--mute)]">
           Hanya Ketua dan BPH yang bisa membuat atau mengarsipkan board.
         </p>
       )}
 
       {/* peringatan kuota penuh */}
       {canManage && penuh && !showArchived && (
-        <p className="rounded border border-amber-300 bg-amber-50 p-3 text-sm">
+        <p className="rounded-lg border border-[#d9bfb2] bg-[#f5ebe6] px-4 py-3 text-sm">
           Kuota board paket {data?.usage.limit === 2 ? "Free" : "ini"} sudah
           penuh. Arsipkan board lama atau upgrade paket di{" "}
-          <Link href={`/o/${slug}/settings`} className="underline">
+          <Link href={`/o/${slug}/settings`} className="font-semibold">
             Pengaturan
           </Link>
           .
@@ -192,126 +203,150 @@ export default function BoardsPage() {
 
       {/* form buat board */}
       {formOpen && (
-        <form
-          onSubmit={handleCreate}
-          className="space-y-3 rounded-xl border p-4"
-        >
-          <h2 className="font-semibold">Board baru</h2>
+        <form onSubmit={handleCreate} className="card space-y-4">
+          <h2 className="font-[family-name:var(--font-body)] text-lg font-bold">
+            Board baru
+          </h2>
 
           <div className="space-y-1">
-            <label className="text-sm">Nama board</label>
+            <label className="text-sm font-medium">Nama board</label>
             <input
               type="text"
               placeholder="Acara Utama"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              className="w-full rounded border p-2"
+              className="w-full"
               required
             />
           </div>
 
-          <div className="grid gap-3 md:grid-cols-2">
+          <div className="grid gap-4 md:grid-cols-2">
             <div className="space-y-1">
-              <label className="text-sm">Nama acara (opsional)</label>
+              <label className="text-sm font-medium">
+                Nama acara (opsional)
+              </label>
               <input
                 type="text"
                 placeholder="Festival Budaya"
                 value={eventName}
                 onChange={(e) => setEventName(e.target.value)}
-                className="w-full rounded border p-2"
+                className="w-full"
               />
             </div>
             <div className="space-y-1">
-              <label className="text-sm">Tanggal acara (opsional)</label>
+              <label className="text-sm font-medium">
+                Tanggal acara (opsional)
+              </label>
               <input
                 type="date"
                 value={eventDate}
                 onChange={(e) => setEventDate(e.target.value)}
-                className="w-full rounded border p-2"
+                className="w-full"
               />
             </div>
           </div>
 
-          {formError && <p className="text-sm text-red-600">{formError}</p>}
+          {formError && (
+            <p
+              role="alert"
+              className="rounded-lg border border-[#e7b4b8] bg-[#fbe9ea] px-4 py-2 text-sm font-medium text-[#a3262f]"
+            >
+              {formError}
+            </p>
+          )}
 
           <button
             type="submit"
             disabled={saving}
-            className="rounded bg-black px-4 py-2 text-sm text-white disabled:opacity-50"
+            className="btn disabled:opacity-50"
           >
             {saving ? "Menyimpan..." : "Simpan board"}
           </button>
         </form>
       )}
 
-      {actionError && <p className="text-sm text-red-600">{actionError}</p>}
+      {actionError && (
+        <p
+          role="alert"
+          className="rounded-lg border border-[#e7b4b8] bg-[#fbe9ea] px-4 py-2 text-sm font-medium text-[#a3262f]"
+        >
+          {actionError}
+        </p>
+      )}
 
-      {loading && <p>Memuat...</p>}
+      {loading && <p className="text-[var(--mute)]">Memuat...</p>}
       {error && error.status !== 404 && (
-        <p className="text-red-600">{error.message}</p>
+        <p className="text-[#a3262f]">{error.message}</p>
       )}
 
       {/* daftar board */}
       {!loading && data && data.items.length === 0 && (
-        <p className="text-sm text-gray-600">
+        <p className="text-sm text-[var(--mute)]">
           {showArchived ? "Belum ada board di arsip." : "Belum ada board."}
         </p>
       )}
 
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid gap-6 md:grid-cols-2">
         {data?.items.map((b) => {
           const hari = labelHari(b);
           const counts = (Object.keys(COL_LABEL) as Col[]).filter(
             (k) => (b.taskCounts[k] ?? 0) > 0 || k !== "butuh_bantuan"
           );
           return (
-            <div key={b.id} className="space-y-3 rounded-xl border p-4">
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <h2 className="text-lg font-semibold">{b.name}</h2>
+            <div key={b.id} className="card space-y-4">
+              <div className="flex items-start justify-between gap-3">
+                <div className="space-y-1">
+                  <h2 className="font-[family-name:var(--font-body)] text-xl font-bold">
+                    {b.name}
+                  </h2>
                   {b.eventName && (
-                    <p className="text-sm text-gray-600">
+                    <p className="text-sm text-[var(--mute)]">
                       {b.eventName}
                       {b.eventDate && ` · ${b.eventDate}`}
                     </p>
                   )}
                 </div>
-                <div className="flex flex-col items-end gap-1 text-xs">
-                  {hari && (
-                    <span className="rounded bg-gray-100 px-2 py-0.5">
-                      {hari}
-                    </span>
-                  )}
+                <div className="flex flex-col items-end gap-1">
+                  {hari && <span className="chip">{hari}</span>}
                   {b.panicMode && (
-                    <span className="rounded bg-red-100 px-2 py-0.5 text-red-700">
-                      Mode Panik
-                    </span>
+                    <span className="chip chip-hot">Mode Panik</span>
                   )}
                 </div>
               </div>
 
-              <p className="text-xs text-gray-600">
+              <p className="text-xs text-[var(--mute)]">
                 {counts
                   .map((k) => `${COL_LABEL[k]} ${b.taskCounts[k] ?? 0}`)
                   .join(" · ")}
               </p>
 
-              <div className="flex items-center justify-between">
-                {!b.archivedAt ? (
-                  <Link
-                    href={`/o/${slug}/boards/${b.id}`}
-                    className="rounded bg-black px-3 py-1 text-sm text-white"
-                  >
-                    Buka board
-                  </Link>
-                ) : (
-                  <span className="text-xs text-gray-600">Diarsipkan</span>
-                )}
+              <div className="flex items-center justify-between border-t border-[var(--line)] pt-4">
+                <div className="flex flex-wrap items-center gap-2">
+                  {!b.archivedAt ? (
+                    <Link href={`/o/${slug}/boards/${b.id}`} className="btn">
+                      Buka board
+                    </Link>
+                  ) : (
+                    <span className="chip">Diarsipkan</span>
+                  )}
+                  {b.recapAvailable && (
+                    <Link
+                      href={`/o/${slug}/boards/${b.id}/rekap`}
+                      className="btn btn-outline"
+                    >
+                      Lihat rekap
+                    </Link>
+                  )}
+                </div>
 
                 {canManage && (
                   <button
                     onClick={() => handleArchive(b, !b.archivedAt)}
-                    className="text-sm underline"
+                    className={
+                      b.archivedAt
+                        ? "btn btn-outline btn-sm"
+                        : "btn btn-ghost btn-sm"
+                    }
                   >
                     {b.archivedAt ? "Pulihkan" : "Arsipkan"}
                   </button>
@@ -321,6 +356,8 @@ export default function BoardsPage() {
           );
         })}
       </div>
+
+      {confirmDialog}
     </div>
   );
 }
