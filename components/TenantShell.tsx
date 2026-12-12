@@ -3,6 +3,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import Logo from "@/components/Logo";
+import Avatar from "@/components/Avatar";
+import Ikon from "@/components/Ikon";
+import MenuAksi from "@/components/MenuAksi";
 import { useParams, usePathname, useRouter } from "next/navigation";
 import { api, clearToken, getToken } from "@/lib/api";
 import { formatWaktu } from "@/lib/helpers";
@@ -109,20 +112,32 @@ export default function TenantShell({
   }
 
   const base = `/o/${slug}`;
-  const links = [
-    { href: base, label: "Beranda" },
-    { href: `${base}/boards`, label: "Board" },
-    { href: `${base}/leaderboard`, label: "Leaderboard" },
-    { href: `${base}/members`, label: "Anggota" },
-    { href: `${base}/radar`, label: "Radar" },
-    { href: `${base}/log`, label: "Log" },
-    { href: `${base}/settings`, label: "Pengaturan" },
-    { href: `${base}/inspector`, label: "Inspector (demo)" },
+  const myRole =
+    me?.memberships.find((m) => m.org.slug === slug)?.role ?? null;
+  const org = me?.memberships.find((m) => m.org.slug === slug)?.org ?? null;
+
+  // menu utama: yang dipakai hampir setiap hari oleh semua anggota
+  const utama = [
+    { href: base, label: "Beranda", ikon: "beranda" },
+    { href: `${base}/boards`, label: "Board", ikon: "board" },
+    { href: `${base}/leaderboard`, label: "Leaderboard", ikon: "piala" },
+    { href: `${base}/members`, label: "Anggota", ikon: "anggota" },
+  ];
+  // sisanya alat pengurus yang jarang dibuka, dikumpulkan di "Lainnya"
+  const lainnya = [
+    // Radar hanya untuk Ketua, BPH, dan Pembina
+    ...(myRole !== "member"
+      ? [{ href: `${base}/radar`, label: "Workload Radar", ikon: "radar" }]
+      : []),
+    { href: `${base}/log`, label: "Log aktivitas", ikon: "log" },
+    { href: `${base}/settings`, label: "Pengaturan", ikon: "pengaturan" },
+    { href: `${base}/inspector`, label: "Inspector (demo)", ikon: "perisai" },
   ];
 
   function isActive(href: string) {
     return href === base ? pathname === base : pathname.startsWith(href);
   }
+  const lainnyaAktif = lainnya.find((l) => isActive(l.href));
 
   function handleLogout() {
     clearToken();
@@ -132,51 +147,53 @@ export default function TenantShell({
   const unread = notif?.unreadCount ?? 0;
   const items = notif?.items ?? [];
 
-  // inisial untuk avatar, misal "Danu Pratama" -> "DP"
-  const initials = (me?.user.displayName ?? "")
-    .split(" ")
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((s) => s[0])
-    .join("")
-    .toUpperCase();
-
   return (
     <div className="min-h-screen">
-      <header className="border-b border-[var(--line)] bg-white">
-        <div className="flex h-20 w-full items-center gap-5 px-6 md:px-10">
-          <Link href="/orgs" aria-label="Kerjain, ke daftar organisasi">
-            <Logo />
+      <header className="sticky top-0 z-30 border-b border-[var(--line)] bg-white/95 backdrop-blur">
+        <div className="flex h-16 w-full items-center gap-3 px-4 sm:gap-4 md:px-10">
+          <Link
+            href="/orgs"
+            aria-label="Kerjain, ke daftar organisasi"
+            className="no-underline"
+          >
+            <Logo className="text-2xl sm:text-3xl" />
           </Link>
 
-          {/* ganti tenant */}
-          <select
-            value={slug}
-            onChange={(e) => {
-              if (e.target.value === "__semua") router.push("/orgs");
-              else router.push(`/o/${e.target.value}`);
-            }}
-            aria-label="Pilih organisasi"
-            className="hidden h-10 min-w-0 max-w-[320px] rounded-lg sm:block border border-[#c9bcb6] bg-white px-3 text-sm font-medium"
-          >
-            {me?.memberships.map((m) => (
-              <option key={m.org.id} value={m.org.slug}>
-                {m.org.name}
-              </option>
-            ))}
-            {/* kalau slug di URL bukan milik user, tetap tampil agar select tidak berubah sendiri */}
-            {me && !me.memberships.some((m) => m.org.slug === slug) && (
-              <option value={slug}>{slug}</option>
-            )}
-            <option value="__semua">Lihat semua organisasi…</option>
-          </select>
+          <span aria-hidden="true" className="hidden h-6 w-px bg-[var(--line)] sm:block" />
 
-          <div className="ml-auto flex items-center gap-3">
+          {/* ganti organisasi */}
+          <MenuAksi
+            label="Ganti organisasi"
+            className="flex h-9 min-w-0 max-w-[280px] items-center gap-2 rounded-lg px-2.5 text-sm font-semibold hover:bg-[var(--soft)]"
+            tombol={
+              <>
+                <span
+                  aria-hidden="true"
+                  className="h-2.5 w-2.5 shrink-0 rounded-[3px] bg-[var(--sky)]"
+                />
+                <span className="truncate">{org?.name ?? slug}</span>
+                <Ikon nama="bawah" size={16} className="text-[var(--mute)]" />
+              </>
+            }
+            items={[
+              { judul: "Organisasimu" },
+              ...(me?.memberships ?? []).map((m) => ({
+                label: m.org.name,
+                aktif: m.org.slug === slug,
+                onPilih: () => router.push(`/o/${m.org.slug}`),
+              })),
+              "garis" as const,
+              { label: "Lihat semua organisasi", onPilih: () => router.push("/orgs") },
+              { label: "+ Buat organisasi baru", onPilih: () => router.push("/orgs/baru") },
+            ]}
+          />
+
+          <div className="ml-auto flex items-center gap-1.5">
             {/* lonceng notifikasi */}
             <div className="relative" ref={bellRef}>
               <button
                 onClick={() => setBellOpen((v) => !v)}
-                className="btn btn-outline relative w-10 px-0"
+                className="btn btn-ghost relative w-10 px-0"
                 aria-label={
                   unread > 0
                     ? `Notifikasi, ${unread} belum dibaca`
@@ -184,20 +201,7 @@ export default function TenantShell({
                 }
                 aria-expanded={bellOpen}
               >
-                <svg
-                  width="20"
-                  height="20"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden="true"
-                >
-                  <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
-                  <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
-                </svg>
+                <Ikon nama="lonceng" size={20} />
                 {unread > 0 && (
                   <span className="absolute -right-1.5 -top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-[var(--wine)] px-1 text-xs font-bold text-white">
                     {unread > 9 ? "9+" : unread}
@@ -255,43 +259,104 @@ export default function TenantShell({
               )}
             </div>
 
+
             {/* akun */}
-            <div className="flex items-center gap-2">
-              <span
-                className="flex h-9 w-9 items-center justify-center rounded-full bg-[var(--apricot)] text-sm font-bold text-[var(--ink)]"
-                aria-hidden="true"
-              >
-                {initials}
-              </span>
-              <span className="hidden text-sm font-medium md:inline">
-                {me?.user.displayName}
-              </span>
-            </div>
-            <button
-              onClick={handleLogout}
-              className="btn btn-outline"
-              title="Keluar dari akun"
-            >
-              Keluar
-            </button>
+            <MenuAksi
+              label="Menu akun"
+              className="flex h-10 items-center gap-2 rounded-full py-1 pl-1 pr-2 hover:bg-[var(--soft)]"
+              tombol={
+                <>
+                  {me ? (
+                    <Avatar
+                      name={me.user.displayName}
+                      color={me.user.avatarColor}
+                      size="sm"
+                    />
+                  ) : (
+                    <span className="h-8 w-8 rounded-full bg-[var(--soft)]" />
+                  )}
+                  <span className="hidden max-w-[140px] truncate text-sm font-medium md:inline">
+                    {me?.user.displayName}
+                  </span>
+                  <Ikon nama="bawah" size={16} className="text-[var(--mute)]" />
+                </>
+              }
+              items={[
+                { judul: me?.user.email ?? "Akun" },
+                {
+                  label: "Profil saya",
+                  onPilih: () => me && router.push(`${base}/members/${me.user.id}`),
+                },
+                {
+                  label: "Pengaturan organisasi",
+                  onPilih: () => router.push(`${base}/settings`),
+                },
+                "garis",
+                { label: "Keluar", bahaya: true, onPilih: handleLogout },
+              ]}
+            />
           </div>
         </div>
 
-        <nav aria-label="Menu organisasi" className="flex h-[60px] w-full items-center gap-1 overflow-x-auto px-6 md:px-10">
-          {links.map((l) => (
-            <Link
-              key={l.href}
-              href={l.href}
-              aria-current={isActive(l.href) ? "page" : undefined}
-              className={`inline-flex h-9 items-center whitespace-nowrap rounded-lg px-4 text-sm font-medium no-underline ${
-                isActive(l.href)
-                  ? "bg-[var(--wine)] text-white"
-                  : "text-[var(--ink)] hover:bg-[var(--soft)]"
+        <nav
+          aria-label="Menu organisasi"
+          className="flex h-12 w-full items-stretch justify-between gap-1 overflow-x-auto px-2 sm:justify-start sm:px-4 md:px-10"
+        >
+          {utama.map((l) => {
+            const aktif = isActive(l.href);
+            return (
+              <Link
+                key={l.href}
+                href={l.href}
+                aria-current={aktif ? "page" : undefined}
+                className={`relative inline-flex items-center gap-2 whitespace-nowrap rounded-t-lg px-3 text-sm font-semibold no-underline transition-colors ${
+                  aktif
+                    ? "text-[var(--wine)]"
+                    : "text-[var(--mute)] hover:bg-[var(--bg)] hover:text-[var(--ink)]"
+                }`}
+              >
+                <Ikon nama={l.ikon} />
+                <span className="sr-only sm:not-sr-only">{l.label}</span>
+                {aktif && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute inset-x-2 bottom-0 h-[3px] rounded-full bg-[var(--wine)]"
+                  />
+                )}
+              </Link>
+            );
+          })}
+
+          <div className="relative flex items-stretch">
+            <MenuAksi
+              label="Menu lainnya"
+              className={`relative inline-flex items-center gap-2 whitespace-nowrap rounded-t-lg px-3 text-sm font-semibold transition-colors ${
+                lainnyaAktif
+                  ? "text-[var(--wine)]"
+                  : "text-[var(--mute)] hover:bg-[var(--bg)] hover:text-[var(--ink)]"
               }`}
-            >
-              {l.label}
-            </Link>
-          ))}
+              tombol={
+                <>
+                  {lainnyaAktif && <Ikon nama={lainnyaAktif.ikon} />}
+                  <span className={lainnyaAktif ? "sr-only sm:not-sr-only" : ""}>
+                    {lainnyaAktif ? lainnyaAktif.label : "Lainnya"}
+                  </span>
+                  <Ikon nama="bawah" size={16} />
+                  {lainnyaAktif && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute inset-x-2 bottom-0 h-[3px] rounded-full bg-[var(--wine)]"
+                    />
+                  )}
+                </>
+              }
+              items={lainnya.map((l) => ({
+                label: l.label,
+                aktif: isActive(l.href),
+                onPilih: () => router.push(l.href),
+              }))}
+            />
+          </div>
         </nav>
       </header>
 
