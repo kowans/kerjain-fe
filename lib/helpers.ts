@@ -9,6 +9,13 @@ export const COL_LABEL: Record<Col, string> = {
   butuh_bantuan: "Butuh Bantuan",
 };
 
+// pilihan ukuran tugas, dipakai di form tambah tugas dan panel detail
+export const OPSI_UKURAN = [
+  { value: "S", label: "S, ringan", keterangan: "10 XP" },
+  { value: "M", label: "M, sedang", keterangan: "25 XP" },
+  { value: "L", label: "L, berat", keterangan: "50 XP" },
+];
+
 // pesan cadangan kalau error tidak punya pesan dari server
 export const PESAN_UMUM = "Ada yang tidak beres. Coba lagi sebentar, ya.";
 

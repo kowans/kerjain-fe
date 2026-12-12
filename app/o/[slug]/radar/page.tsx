@@ -6,6 +6,7 @@ import { useParams } from "next/navigation";
 import { api, type ApiError } from "@/lib/api";
 import { toApiError } from "@/lib/helpers";
 import type { RadarResponse } from "@/lib/types";
+import Pilihan from "@/components/Pilihan";
 import TidakDitemukan from "@/components/TidakDitemukan";
 import Avatar from "@/components/Avatar";
 import { Kosong, KotakError, Memuat, Pesan } from "@/components/Status";
@@ -88,15 +89,17 @@ export default function RadarPage() {
             aria-label="Mulai dari tanggal"
             className="h-10 text-sm"
           />
-          <select
-            value={days}
-            onChange={(e) => setDays(Number(e.target.value))}
-            aria-label="Rentang hari"
-            className="h-10 text-sm"
-          >
-            <option value={7}>7 hari</option>
-            <option value={14}>14 hari</option>
-          </select>
+          <Pilihan
+            value={String(days)}
+            onChange={(v) => setDays(Number(v))}
+            label="Rentang hari"
+            rata="end"
+            className="w-28"
+            options={[
+              { value: "7", label: "7 hari" },
+              { value: "14", label: "14 hari" },
+            ]}
+          />
         </div>
         )}
       </div>

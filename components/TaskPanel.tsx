@@ -1,5 +1,6 @@
 "use client";
 
+import Pilihan from "@/components/Pilihan";
 import { useCallback, useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import {
@@ -7,6 +8,7 @@ import {
   COL_LABEL,
   formatTanggal,
   formatWaktu,
+  OPSI_UKURAN,
   pesanError,
   ringkas,
 } from "@/lib/helpers";
@@ -255,19 +257,14 @@ export default function TaskPanel({
                     <label htmlFor="tp-ukuran" className="text-sm font-medium">
                       Ukuran
                     </label>
-                    <select
+                    <Pilihan
                       id="tp-ukuran"
                       value={size}
-                      onChange={(e) =>
-                        setSize(e.target.value as "S" | "M" | "L")
-                      }
+                      onChange={(v) => setSize(v as "S" | "M" | "L")}
                       disabled={!canEdit}
-                      className="w-full disabled:bg-[var(--soft)]"
-                    >
-                      <option value="S">S, ringan (10 XP)</option>
-                      <option value="M">M, sedang (25 XP)</option>
-                      <option value="L">L, berat (50 XP)</option>
-                    </select>
+                      className="w-full"
+                      options={OPSI_UKURAN}
+                    />
                   </div>
 
                   <div className="space-y-1">
@@ -289,21 +286,21 @@ export default function TaskPanel({
                   <label htmlFor="tp-pj" className="text-sm font-medium">
                     Penanggung jawab (PJ)
                   </label>
-                  <select
+                  <Pilihan
                     id="tp-pj"
                     value={assigneeId}
-                    onChange={(e) => setAssigneeId(e.target.value)}
+                    onChange={setAssigneeId}
                     disabled={!canEdit}
-                    className="w-full disabled:bg-[var(--soft)]"
-                  >
-                    <option value="">Belum ada PJ</option>
-                    {members.map((m) => (
-                      <option key={m.id} value={m.id}>
-                        {m.displayName}
-                        {m.id === myUserId ? " (kamu)" : ""}
-                      </option>
-                    ))}
-                  </select>
+                    className="w-full"
+                    options={[
+                      { value: "", label: "Belum ada PJ" },
+                      ...members.map((m) => ({
+                        value: m.id,
+                        label: m.displayName + (m.id === myUserId ? " (kamu)" : ""),
+                        warna: m.avatarColor,
+                      })),
+                    ]}
+                  />
                 </div>
 
                 {saveMsg && (

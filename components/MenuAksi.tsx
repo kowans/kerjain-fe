@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { KELAS_ITEM, KELAS_POPUP, usePopup, type Rata } from "@/components/usePopup";
 import { createPortal } from "react-dom";
 
 export type ItemMenu =
@@ -15,37 +16,26 @@ export type ItemMenu =
   | { judul: string } // judul kelompok
   | "garis";
 
-// menu kecil pengganti <select>: dirender ke <body> dengan posisi fixed
+// menu aksi (⋯, Lainnya, akun, organisasi): dirender ke <body> dengan posisi fixed
 // supaya tidak terpotong papan yang bisa digeser atau kartu yang punya transform
 export default function MenuAksi({
   label,
   items,
   tombol,
   className = "",
+  rata = "start",
 }: {
+  rata?: Rata; // menu rata kiri atau kanan dengan tombol
   label: string; // label aksesibel untuk tombol pemicu
   items: ItemMenu[];
   tombol: React.ReactNode;
   className?: string;
 }) {
   const [buka, setBuka] = useState(false);
-  const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
   const pemicu = useRef<HTMLButtonElement>(null);
   const kotak = useRef<HTMLDivElement>(null);
 
-  // hitung posisi menu: di bawah tombol, atau di atas kalau tidak muat
-  useLayoutEffect(() => {
-    if (!buka || !pemicu.current || !kotak.current) return;
-    const r = pemicu.current.getBoundingClientRect();
-    const m = kotak.current.getBoundingClientRect();
-    const muatBawah = r.bottom + 6 + m.height < window.innerHeight;
-    const top = muatBawah ? r.bottom + 6 : Math.max(8, r.top - 6 - m.height);
-    const left = Math.min(
-      Math.max(8, r.right - m.width),
-      window.innerWidth - m.width - 8
-    );
-    setPos({ top, left });
-  }, [buka]);
+  const gaya = usePopup(buka, pemicu, kotak, rata);
 
   useEffect(() => {
     if (!buka) return;
@@ -84,13 +74,9 @@ export default function MenuAksi({
     }
     document.addEventListener("mousedown", onKlik);
     document.addEventListener("keydown", onKey);
-    window.addEventListener("scroll", tutup, true);
-    window.addEventListener("resize", tutup);
     return () => {
       document.removeEventListener("mousedown", onKlik);
       document.removeEventListener("keydown", onKey);
-      window.removeEventListener("scroll", tutup, true);
-      window.removeEventListener("resize", tutup);
     };
   }, [buka]);
 
@@ -104,7 +90,6 @@ export default function MenuAksi({
         aria-expanded={buka}
         onClick={(e) => {
           e.stopPropagation();
-          setPos(null);
           setBuka((v) => !v);
         }}
         className={className}
@@ -119,12 +104,8 @@ export default function MenuAksi({
           role="menu"
           aria-label={label}
           onClick={(e) => e.stopPropagation()}
-          className="fixed z-50 w-56 rounded-xl border-2 border-[var(--ink)] bg-white p-1.5 shadow-[0_3px_0_rgba(42,16,23,0.9),0_18px_36px_-18px_rgba(42,16,23,0.5)]"
-          style={
-            pos
-              ? { top: pos.top, left: pos.left }
-              : { top: -9999, left: -9999 }
-          }
+          className={`${KELAS_POPUP} w-max min-w-[13rem]`}
+          style={gaya}
         >
           {items.map((it, i) => {
             if (it === "garis")
@@ -155,7 +136,7 @@ export default function MenuAksi({
                   setBuka(false);
                   it.onPilih();
                 }}
-                className={`flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm font-medium outline-none hover:bg-[var(--soft)] focus-visible:bg-[var(--soft)] disabled:cursor-default disabled:opacity-60 disabled:hover:bg-transparent ${
+                className={`${KELAS_ITEM} hover:bg-[var(--soft)] focus-visible:bg-[var(--soft)] disabled:cursor-default disabled:opacity-60 disabled:hover:bg-transparent ${
                   it.bahaya ? "text-[#a3262f] hover:bg-[#fbe9ea]" : ""
                 }`}
               >

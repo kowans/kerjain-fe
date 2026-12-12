@@ -7,6 +7,7 @@ import { api, type ApiError } from "@/lib/api";
 import { pesanError, ROLE_LABEL, toApiError } from "@/lib/helpers";
 import { useMe } from "@/lib/useMe";
 import type { MemberItem, MembersResponse, Role } from "@/lib/types";
+import Pilihan from "@/components/Pilihan";
 import TidakDitemukan from "@/components/TidakDitemukan";
 import Avatar from "@/components/Avatar";
 import { useConfirm } from "@/components/useConfirm";
@@ -211,18 +212,16 @@ export default function MembersPage() {
                       <label htmlFor={`role-${m.user.id}`} className="text-sm font-medium">
                         Role
                       </label>
-                      <select
+                      <Pilihan
                         id={`role-${m.user.id}`}
                         value={editRole}
-                        onChange={(e) => setEditRole(e.target.value as Role)}
-                        className="block h-10 text-sm"
-                      >
-                        {ROLES.map((r) => (
-                          <option key={r} value={r}>
-                            {ROLE_LABEL[r]}
-                          </option>
-                        ))}
-                      </select>
+                        onChange={(v) => setEditRole(v as Role)}
+                        className="w-40"
+                        options={ROLES.map((r) => ({
+                          value: r,
+                          label: ROLE_LABEL[r],
+                        }))}
+                      />
                     </div>
                   )}
                   <div className="space-y-1">
