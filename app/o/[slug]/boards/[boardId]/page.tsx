@@ -7,6 +7,7 @@ import { useParams } from "next/navigation";
 import { api, type ApiError } from "@/lib/api";
 import {
   formatTanggal,
+  OPSI_UKURAN,
   pesanError,
   toApiError,
 } from "@/lib/helpers";
@@ -21,6 +22,7 @@ import type {
   SettingsResponse,
   Task,
 } from "@/lib/types";
+import Pilihan from "@/components/Pilihan";
 import TidakDitemukan from "@/components/TidakDitemukan";
 import TaskPanel from "@/components/TaskPanel";
 import Dialog from "@/components/Dialog";
@@ -583,36 +585,33 @@ export default function KanbanPage() {
               <label htmlFor="tugas-ukuran" className="text-sm font-medium">
                 Ukuran
               </label>
-              <select
+              <Pilihan
                 id="tugas-ukuran"
                 value={size}
-                onChange={(e) => setSize(e.target.value as "S" | "M" | "L")}
+                onChange={(v) => setSize(v as "S" | "M" | "L")}
                 className="w-full"
-              >
-                <option value="S">S, ringan (10 XP)</option>
-                <option value="M">M, sedang (25 XP)</option>
-                <option value="L">L, berat (50 XP)</option>
-              </select>
+                options={OPSI_UKURAN}
+              />
             </div>
 
             <div className="space-y-1">
               <label htmlFor="tugas-pj" className="text-sm font-medium">
                 PJ <span className="font-normal text-[var(--mute)]">(boleh nanti)</span>
               </label>
-              <select
+              <Pilihan
                 id="tugas-pj"
                 value={assigneeId}
-                onChange={(e) => setAssigneeId(e.target.value)}
+                onChange={setAssigneeId}
                 className="w-full"
-              >
-                <option value="">Belum ada PJ</option>
-                {members.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.displayName}
-                    {m.id === me?.user.id ? " (kamu)" : ""}
-                  </option>
-                ))}
-              </select>
+                options={[
+                  { value: "", label: "Belum ada PJ" },
+                  ...members.map((m) => ({
+                    value: m.id,
+                    label: m.displayName + (m.id === me?.user.id ? " (kamu)" : ""),
+                    warna: m.avatarColor,
+                  })),
+                ]}
+              />
             </div>
 
             <div className="space-y-1">
@@ -820,6 +819,7 @@ export default function KanbanPage() {
                             items={itemMenu(t)}
                             tombol={<span aria-hidden="true" className="text-lg leading-none">⋯</span>}
                             className="btn btn-ghost btn-sm w-9 px-0"
+                            rata="end"
                           />
                         </div>
                       )}

@@ -12,6 +12,7 @@ import {
 } from "@/lib/helpers";
 import { Kosong, KotakError, Memuat } from "@/components/Status";
 import type { LogItem, LogResponse } from "@/lib/types";
+import Pilihan from "@/components/Pilihan";
 import TidakDitemukan from "@/components/TidakDitemukan";
 
 export default function LogPage() {
@@ -88,19 +89,20 @@ export default function LogPage() {
             Catatan semua yang terjadi di organisasi ini, dari yang terbaru.
           </p>
         </div>
-        <select
+        <Pilihan
           value={action}
-          onChange={(e) => setAction(e.target.value)}
-          aria-label="Saring jenis aktivitas"
-          className="h-10 text-sm"
-        >
-          <option value="">Semua aktivitas</option>
-          {Object.entries(ACTION_LABEL).map(([k, label]) => (
-            <option key={k} value={k}>
-              {label}
-            </option>
-          ))}
-        </select>
+          onChange={setAction}
+          label="Saring jenis aktivitas"
+          rata="end"
+          className="w-full sm:w-72"
+          options={[
+            { value: "", label: "Semua aktivitas" },
+            ...Object.entries(ACTION_LABEL).map(([k, label]) => ({
+              value: k,
+              label,
+            })),
+          ]}
+        />
       </div>
 
       {loading && <Memuat />}

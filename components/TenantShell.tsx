@@ -6,6 +6,8 @@ import Logo from "@/components/Logo";
 import Avatar from "@/components/Avatar";
 import Ikon from "@/components/Ikon";
 import MenuAksi from "@/components/MenuAksi";
+import { KELAS_POPUP, usePopup } from "@/components/usePopup";
+import { createPortal } from "react-dom";
 import { useParams, usePathname, useRouter } from "next/navigation";
 import { api, clearToken, getToken } from "@/lib/api";
 import { formatWaktu } from "@/lib/helpers";
@@ -26,7 +28,9 @@ export default function TenantShell({
   const [me, setMe] = useState<MeResponse | null>(null);
   const [notif, setNotif] = useState<NotificationsResponse | null>(null);
   const [bellOpen, setBellOpen] = useState(false);
-  const bellRef = useRef<HTMLDivElement>(null);
+  const bellRef = useRef<HTMLButtonElement>(null);
+  const bellPanel = useRef<HTMLDivElement>(null);
+  const gayaBell = usePopup(bellOpen, bellRef, bellPanel, "end");
 
   useEffect(() => {
     if (!getToken()) {
@@ -69,7 +73,8 @@ export default function TenantShell({
   useEffect(() => {
     if (!bellOpen) return;
     function onKlik(e: MouseEvent) {
-      if (bellRef.current && !bellRef.current.contains(e.target as Node))
+      const t = e.target as Node;
+      if (!bellRef.current?.contains(t) && !bellPanel.current?.contains(t))
         setBellOpen(false);
     }
     function onKey(e: KeyboardEvent) {
@@ -190,8 +195,9 @@ export default function TenantShell({
 
           <div className="ml-auto flex items-center gap-1.5">
             {/* lonceng notifikasi */}
-            <div className="relative" ref={bellRef}>
+            <div className="relative">
               <button
+                ref={bellRef}
                 onClick={() => setBellOpen((v) => !v)}
                 className="btn btn-ghost relative w-10 px-0"
                 aria-label={
@@ -209,8 +215,15 @@ export default function TenantShell({
                 )}
               </button>
 
-              {bellOpen && (
-                <div className="absolute right-0 z-30 mt-2 w-96 max-w-[90vw] rounded-xl border border-[var(--line)] bg-white p-3 shadow-lg">
+              {bellOpen &&
+                createPortal(
+                <div
+                  ref={bellPanel}
+                  role="dialog"
+                  aria-label="Notifikasi"
+                  className={`${KELAS_POPUP} w-[24rem] p-2`}
+                  style={gayaBell}
+                >
                   <div className="flex items-center justify-between pb-2">
                     <span className="text-sm font-semibold">Notifikasi</span>
                     {unread > 0 && (
@@ -229,7 +242,7 @@ export default function TenantShell({
                       sini.
                     </p>
                   ) : (
-                    <ul className="max-h-96 space-y-1 overflow-y-auto">
+                    <ul className="space-y-1">
                       {items.map((n) => (
                         <li key={n.id}>
                           <button
@@ -256,6 +269,8 @@ export default function TenantShell({
                     </ul>
                   )}
                 </div>
+              ,
+                document.body
               )}
             </div>
 
@@ -263,6 +278,7 @@ export default function TenantShell({
             {/* akun */}
             <MenuAksi
               label="Menu akun"
+              rata="end"
               className="flex h-10 items-center gap-2 rounded-full py-1 pl-1 pr-2 hover:bg-[var(--soft)]"
               tombol={
                 <>

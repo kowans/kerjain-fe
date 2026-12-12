@@ -7,6 +7,7 @@ import { api, type ApiError } from "@/lib/api";
 import { pesanError, toApiError } from "@/lib/helpers";
 import { useMe } from "@/lib/useMe";
 import type { Features, Plan, SettingsResponse } from "@/lib/types";
+import Pilihan from "@/components/Pilihan";
 import TidakDitemukan from "@/components/TidakDitemukan";
 import { useConfirm } from "@/components/useConfirm";
 import { salinTeks } from "@/lib/clipboard";
@@ -376,18 +377,17 @@ export default function SettingsPage() {
             <label htmlFor="ganti-paket" className="text-sm font-medium">
               Ganti paket (simulasi, tidak ada pembayaran):
             </label>
-            <select
+            <Pilihan
               id="ganti-paket"
               value={planBaru}
-              onChange={(e) => setPlanBaru(e.target.value as Plan)}
-              className="h-10 text-sm"
-            >
-              {PLAN_OPTIONS.map((o) => (
-                <option key={o.value} value={o.value}>
-                  {o.label}
-                </option>
-              ))}
-            </select>
+              onChange={(v) => setPlanBaru(v as Plan)}
+              className="w-36"
+              options={PLAN_OPTIONS.map((o) => ({
+                value: o.value,
+                label: o.label,
+                keterangan: o.value === data.plan.name ? "sekarang" : undefined,
+              }))}
+            />
             <button
               onClick={gantiPlan}
               disabled={busy === "plan" || planBaru === data.plan.name}
