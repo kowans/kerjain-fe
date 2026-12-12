@@ -74,3 +74,14 @@
   }
   .chip-hot { background: var(--wine); color: #fff; }
 }
+/* gelembung "+XP" di papan kanban */
+@keyframes naik-hilang {
+  0% { opacity: 0; transform: translate(-50%, 8px) scale(0.9); }
+  15% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+  75% { opacity: 1; transform: translate(-50%, -16px); }
+  100% { opacity: 0; transform: translate(-50%, -40px); }
+}
+.xp-float { animation: naik-hilang 1.6s ease-out forwards; }
+@media (prefers-reduced-motion: reduce) {
+  .xp-float { animation: none; }
+}

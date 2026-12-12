@@ -7,7 +7,6 @@ import { useParams } from "next/navigation";
 import { api, type ApiError } from "@/lib/api";
 import {
   formatTanggal,
-  labelHari,
   pesanError,
   toApiError,
 } from "@/lib/helpers";
@@ -25,6 +24,8 @@ import type {
 import TidakDitemukan from "@/components/TidakDitemukan";
 import TaskPanel from "@/components/TaskPanel";
 import Dialog from "@/components/Dialog";
+import MenuAksi, { type ItemMenu } from "@/components/MenuAksi";
+import { useConfirm } from "@/components/useConfirm";
 
 // teks saat kolom kosong, biar tidak sekadar "kosong"
 const KOSONG: Record<Col, string> = {
@@ -35,14 +36,38 @@ const KOSONG: Record<Col, string> = {
   butuh_bantuan: "Aman, belum ada yang minta tolong.",
 };
 
-// kolom tujuan pindah lewat dropdown.
-// butuh_bantuan sengaja tidak ada: pakai tombol Lempar / Tangkap.
+// kolom tujuan pindah lewat menu.
+// butuh_bantuan sengaja tidak ada: pakai Minta tolong / Ambil alih.
 const PINDAH_KE: { key: Col; label: string }[] = [
   { key: "ide", label: "Ide" },
   { key: "dikerjain", label: "Dikerjain" },
   { key: "review", label: "Review" },
   { key: "beres", label: "Beres" },
 ];
+
+// warna penanda tiap kolom (garis atas kolom dan titik di menu)
+const WARNA_KOLOM: Record<Col, string> = {
+  ide: "var(--sky)",
+  dikerjain: "var(--apricot)",
+  review: "var(--mocha)",
+  beres: "var(--calliste)",
+  butuh_bantuan: "var(--wine)",
+};
+
+// langkah berikutnya untuk tombol geser cepat
+const BERIKUTNYA: Partial<Record<Col, Col>> = {
+  ide: "dikerjain",
+  dikerjain: "review",
+  review: "beres",
+};
+
+const LABEL_KOLOM: Record<Col, string> = {
+  ide: "Ide",
+  dikerjain: "Dikerjain",
+  review: "Review",
+  beres: "Beres",
+  butuh_bantuan: "Butuh Bantuan",
+};
 
 export default function KanbanPage() {
   const { slug, boardId } = useParams<{ slug: string; boardId: string }>();
@@ -73,6 +98,12 @@ export default function KanbanPage() {
   const [showDone, setShowDone] = useState(false);
   const [features, setFeatures] = useState<Features | null>(null);
   const [guestOpen, setGuestOpen] = useState(false);
+  const { confirm, confirmDialog } = useConfirm();
+
+  // drag and drop
+  const [dragId, setDragId] = useState<string | null>(null);
+  const [over, setOver] = useState<{ col: Col; idx: number } | null>(null);
+  const [xpFloat, setXpFloat] = useState<string | null>(null);
 
   const myRole =
     me?.memberships.find((m) => m.org.slug === slug)?.role ?? null;
@@ -117,7 +148,11 @@ export default function KanbanPage() {
       .filter((a) => a.userId === me.user.id)
       .reduce((sum, a) => sum + a.points, 0);
     const bagian: string[] = [];
-    if (poin > 0) bagian.push(`Mantap, kamu dapat +${poin} XP!`);
+    if (poin > 0) {
+      bagian.push(`Mantap, kamu dapat +${poin} XP!`);
+      setXpFloat(`+${poin} XP`);
+      setTimeout(() => setXpFloat(null), 1600);
+    }
     if (poin < 0) bagian.push(`XP kamu berkurang ${-poin}.`);
     if (res.xp.me.leveledUp)
       bagian.push(`Selamat, sekarang kamu ${res.xp.me.level}!`);
@@ -135,15 +170,48 @@ export default function KanbanPage() {
       await load();
     } catch (err) {
       setActionError(pesanError(err));
+      await load(); // kembalikan papan ke keadaan server
     } finally {
       setBusyId(null);
     }
   }
 
-  function pindah(t: Task, col: Col) {
-    if (col === t.col || !data) return;
+  // geser kartu di layar dulu supaya terasa cepat, server menyusul
+  function geserLokal(t: Task, col: Col, pos: number) {
+    setData((d) => {
+      if (!d) return d;
+      const cols = d.columns.map((c) => ({
+        ...c,
+        tasks: c.tasks.filter((x) => x.id !== t.id),
+      }));
+      const tujuan = cols.find((c) => c.key === col);
+      if (tujuan)
+        tujuan.tasks.splice(Math.min(pos, tujuan.tasks.length), 0, { ...t, col });
+      return { ...d, columns: cols };
+    });
+  }
+
+  async function pindah(t: Task, col: Col, posisi?: number) {
+    if (!data) return;
+    if (col === "butuh_bantuan") {
+      lempar(t);
+      return;
+    }
+    if (col === t.col && posisi === undefined) return;
+
+    // kartu yang sudah beres boleh dibuka lagi, tapi pakai konfirmasi
+    if (t.col === "beres" && col !== "beres") {
+      const ya = await confirm(
+        `"${t.title}" akan dipindah ke ${LABEL_KOLOM[col]}. XP yang sudah didapat tetap aman, tapi kalau nanti dibereskan lagi tidak ada XP tambahan.`,
+        { title: "Buka lagi tugas yang sudah beres?", confirmLabel: "Ya, pindahkan" }
+      );
+      if (!ya) return;
+    }
+
     const tujuan = data.columns.find((c) => c.key === col);
-    const position = tujuan ? tujuan.tasks.length : 0; // taruh paling bawah
+    const sisa = tujuan ? tujuan.tasks.filter((x) => x.id !== t.id).length : 0;
+    const position = Math.min(posisi ?? sisa, sisa); // default: paling bawah
+    geserLokal(t, col, position);
     jalankan(t.id, async () => {
       const res = await api<MoveResponse>(`/o/${slug}/tasks/${t.id}/move`, {
         method: "POST",
@@ -196,6 +264,41 @@ export default function KanbanPage() {
         await api<void>(`/o/${slug}/tasks/${t.id}`, { method: "DELETE" });
         setNotice(`"${t.title}" sudah dihapus.`);
     });
+  }
+
+  // hitung urutan sisip dari posisi kursor terhadap kartu lain di kolom
+  function hitungIdx(e: React.DragEvent<HTMLElement>): number {
+    const kartu = Array.from(
+      e.currentTarget.querySelectorAll<HTMLElement>("[data-kartu]")
+    ).filter((el) => el.dataset.kartu !== dragId);
+    const i = kartu.findIndex((el) => {
+      const r = el.getBoundingClientRect();
+      return e.clientY < r.top + r.height / 2;
+    });
+    return i === -1 ? kartu.length : i;
+  }
+
+  function onDragOverKolom(e: React.DragEvent<HTMLElement>, col: Col) {
+    if (!dragId) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = "move";
+    const idx = col === "butuh_bantuan" ? 0 : hitungIdx(e);
+    if (!over || over.col !== col || over.idx !== idx) setOver({ col, idx });
+  }
+
+  function onDropKolom(e: React.DragEvent<HTMLElement>, col: Col) {
+    e.preventDefault();
+    const id = dragId;
+    const idx = over?.idx ?? 0;
+    setDragId(null);
+    setOver(null);
+    if (!id || !data) return;
+    const asal = data.columns.find((c) => c.tasks.some((x) => x.id === id));
+    const t = asal?.tasks.find((x) => x.id === id);
+    if (!t || !asal) return;
+    // dilepas di tempat yang sama: tidak perlu apa-apa
+    if (col === t.col && asal.tasks.findIndex((x) => x.id === id) === idx) return;
+    pindah(t, col, idx);
   }
 
   async function handleCreate(e: React.FormEvent) {
@@ -254,6 +357,38 @@ export default function KanbanPage() {
     ? columns.filter((c) => c.key !== "beres")
     : columns;
   const jumlahBeres = columns.find((c) => c.key === "beres")?.tasks.length ?? 0;
+  const jumlahTugas = columns.reduce((n, c) => n + c.tasks.length, 0);
+  const persenBeres = jumlahTugas > 0 ? (jumlahBeres / jumlahTugas) * 100 : 0;
+
+  // isi menu "⋯" di tiap kartu
+  function itemMenu(t: Task): ItemMenu[] {
+    const items: ItemMenu[] = [];
+    if (canEdit && t.col !== "butuh_bantuan") {
+      items.push({ judul: "Pindah ke" });
+      for (const o of PINDAH_KE)
+        items.push({
+          label: o.label,
+          warna: WARNA_KOLOM[o.key],
+          aktif: o.key === t.col,
+          disabled: o.key === t.col,
+          onPilih: () => pindah(t, o.key),
+        });
+      items.push("garis");
+    }
+    items.push({ label: "Lihat detail", onPilih: () => setOpenTaskId(t.id) });
+    if (canEdit && t.col !== "butuh_bantuan" && t.col !== "beres")
+      items.push({ label: "Minta tolong teman", onPilih: () => lempar(t) });
+    if (canDelete)
+      items.push({ label: "Hapus tugas", bahaya: true, onPilih: () => hapus(t) });
+    return items;
+  }
+
+  const placeholder = (
+    <div
+      aria-hidden="true"
+      className="h-14 rounded-xl border-2 border-dashed border-[var(--ink)] bg-white/50"
+    />
+  );
 
   return (
     <div className="space-y-6">
@@ -264,20 +399,50 @@ export default function KanbanPage() {
         ← Semua board
       </Link>
 
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="space-y-2">
+      {/* header papan: judul, progres, dan hitung mundur seperti di konsep */}
+      <div className="flex flex-wrap items-stretch justify-between gap-4">
+        <div className="min-w-0 flex-1 space-y-3">
+          <div className="space-y-1">
             <h1 className="text-3xl font-extrabold">{board.name}</h1>
             {board.eventName && (
-            <p className="text-sm text-[var(--mute)]">
+              <p className="text-sm text-[var(--mute)]">
                 {board.eventName}
                 {board.eventDate && ` · ${formatTanggal(board.eventDate)}`}
-                {board.daysLeft !== null &&
-                  ` · ${labelHari(board.daysLeft)?.toLowerCase()}`}
-            </p>
+              </p>
             )}
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
+          </div>
+          {jumlahTugas > 0 && (
+            <div className="max-w-md space-y-1">
+              <div
+                className="h-2 w-full overflow-hidden rounded-full bg-[var(--line)]"
+                role="progressbar"
+                aria-label="Tugas beres"
+                aria-valuenow={jumlahBeres}
+                aria-valuemin={0}
+                aria-valuemax={jumlahTugas}
+              >
+                <div
+                  className="h-full rounded-full bg-[var(--calliste)] transition-[width] duration-500"
+                  style={{ width: `${persenBeres}%` }}
+                />
+              </div>
+              <p className="text-xs text-[var(--mute)]">
+                {jumlahBeres} dari {jumlahTugas} tugas beres
+              </p>
+            </div>
+          )}
+          <div className="flex flex-wrap items-center gap-2">
+            {canEdit && (
+              <button
+                onClick={() => {
+                  setFormOpen((v) => !v);
+                  setFormError("");
+                }}
+                className={formOpen ? "btn btn-outline" : "btn"}
+              >
+                {formOpen ? "Batal" : "+ Tambah tugas"}
+              </button>
+            )}
             {board.recapAvailable && (
               <Link
                 href={`/o/${slug}/boards/${boardId}/rekap`}
@@ -294,50 +459,70 @@ export default function KanbanPage() {
                 {guestOpen ? "Tutup link tamu" : "Bagikan ke pembina"}
               </button>
             )}
-            {canEdit && (
-            <button
-                onClick={() => {
-                setFormOpen((v) => !v);
-                setFormError("");
-                }}
-                className={formOpen ? "btn btn-outline" : "btn"}
-            >
-                {formOpen ? "Batal" : "+ Tambah tugas"}
-            </button>
+          </div>
+        </div>
+
+        {board.daysLeft !== null && (
+          <div className="flex min-w-[180px] flex-col justify-center rounded-2xl border-2 border-[var(--ink)] bg-[var(--wine)] px-6 py-4 text-[var(--aloe)] shadow-[0_3px_0_var(--ink)]">
+            <span className="text-xs font-semibold text-[#f1d9dd]">
+              {board.daysLeft > 0
+                ? "Menuju hari H"
+                : board.daysLeft === 0
+                ? "Hari ini acaranya!"
+                : "Acara sudah lewat"}
+            </span>
+            <span className="font-[family-name:var(--font-display)] text-4xl font-extrabold leading-tight">
+              {board.daysLeft > 0
+                ? `H-${board.daysLeft}`
+                : board.daysLeft === 0
+                ? "Hari H"
+                : "Selesai"}
+            </span>
+            {board.eventDate && (
+              <span className="text-xs text-[#f1d9dd]">
+                {formatTanggal(board.eventDate)}
+              </span>
             )}
-        </div>
-        </div>
+          </div>
+        )}
+      </div>
 
       {panic && (
         <div
-            role="status"
-            className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[var(--wine)] px-5 py-4 text-white"
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border-2 border-[var(--ink)] bg-[var(--wine)] px-5 py-4 text-white"
         >
-            <div>
+          <div>
             <p className="font-[family-name:var(--font-display)] text-lg font-extrabold">
-                Mode Panik
-                {board.daysLeft !== null && board.daysLeft > 0 && ` · H-${board.daysLeft}`}
-                {board.daysLeft === 0 && " · Hari H"}
+              Mode Panik
+              {board.daysLeft !== null && board.daysLeft > 0 && ` · H-${board.daysLeft}`}
+              {board.daysLeft === 0 && " · Hari H"}
             </p>
             <p className="text-sm text-[#f1d9dd]">
-                {sembunyikanBeres
+              {sembunyikanBeres
                 ? `Acaranya sudah dekat, jadi yang tampil cuma tugas yang belum beres. ${jumlahBeres} tugas beres disembunyikan dulu.`
                 : "Semua tugas ditampilkan, termasuk yang sudah beres."}
             </p>
-            </div>
-            <button
+          </div>
+          <button
             onClick={() => setShowDone((v) => !v)}
             className="btn btn-sm bg-white text-[var(--ink)] hover:bg-[var(--soft)]"
-            >
+          >
             {showDone ? "Sembunyikan yang beres" : "Tampilkan yang beres"}
-            </button>
+          </button>
         </div>
-        )}
+      )}
 
       {myRole === "viewer" && (
         <p className="text-sm text-[var(--mute)]">
           Kamu masuk sebagai Pembina, jadi papan ini hanya bisa dilihat.
-          Klik judul tugas untuk melihat detailnya.
+          Klik kartu untuk melihat detailnya.
+        </p>
+      )}
+      {canEdit && (
+        <p className="hidden text-xs text-[var(--mute)] md:block">
+          Tips: seret kartu ke kolom lain untuk memindahkannya, atau pakai
+          tombol di bawah kartu.
         </p>
       )}
 
@@ -458,147 +643,204 @@ export default function KanbanPage() {
       )}
 
       {/* papan: kolom membagi lebar layar rata, bisa digeser kalau kolomnya banyak */}
-      <div className="grid auto-cols-[minmax(272px,1fr)] grid-flow-col gap-5 overflow-x-auto pb-4">
-        {kolomTampil.map((c) => (
+      <div className="grid auto-cols-[minmax(272px,1fr)] grid-flow-col gap-4 overflow-x-auto pb-4">
+        {kolomTampil.map((c) => {
+          const jadiTujuan = over?.col === c.key && dragId !== null;
+          let k = 0; // urutan kartu selain yang sedang diseret
+          return (
             <section
-                key={c.key}
-                className={`min-h-[240px] space-y-3 rounded-xl p-3 ${
+              key={c.key}
+              aria-label={`Kolom ${c.label}`}
+              onDragOver={(e) => onDragOverKolom(e, c.key)}
+              onDragLeave={(e) => {
+                if (!e.currentTarget.contains(e.relatedTarget as Node))
+                  setOver(null);
+              }}
+              onDrop={(e) => onDropKolom(e, c.key)}
+              className={`min-h-[280px] space-y-2.5 rounded-2xl border-t-[6px] p-3 transition-colors ${
                 panic ? "bg-[#f3d9dd]" : "bg-[var(--soft)]"
-                }`}
+              } ${jadiTujuan ? "ring-2 ring-[var(--ink)] ring-offset-2 ring-offset-[var(--bg)]" : ""}`}
+              style={{ borderTopColor: WARNA_KOLOM[c.key] }}
             >
-            <h2 className="flex items-center justify-between px-1 font-[family-name:var(--font-body)] text-sm font-bold">
-              {c.label}
-              <span
-                className="rounded-full bg-white px-2 py-0.5 text-xs font-semibold text-[var(--mute)]"
-                aria-label={`${c.tasks.length} tugas`}
-              >
-                {c.tasks.length}
-              </span>
-            </h2>
+              <h2 className="flex items-center justify-between px-1 pb-1 font-[family-name:var(--font-body)] text-sm font-bold">
+                {c.label}
+                <span
+                  className="rounded-full bg-white px-2 py-0.5 text-xs font-semibold text-[var(--mute)]"
+                  aria-label={`${c.tasks.length} tugas`}
+                >
+                  {c.tasks.length}
+                </span>
+              </h2>
 
-            {c.tasks.length === 0 && (
-              <p className="rounded-lg border border-dashed border-[#c9bcb6] p-4 text-center text-xs text-[var(--mute)]">
-                {KOSONG[c.key] ?? "Belum ada tugas."}
-              </p>
-            )}
+              {c.tasks.length === 0 && !jadiTujuan && (
+                <p className="rounded-xl border border-dashed border-[#c9bcb6] p-4 text-center text-xs text-[var(--mute)]">
+                  {c.key === "butuh_bantuan" && dragId
+                    ? "Lepas di sini untuk minta tolong teman."
+                    : KOSONG[c.key] ?? "Belum ada tugas."}
+                </p>
+              )}
 
-            {c.tasks.map((t) => (
-              <article
-                key={t.id}
-                className={`rounded-lg border border-[var(--line)] bg-white p-4 text-sm shadow-sm ${
-                  busyId === t.id ? "opacity-50" : ""
-                }`}
-              >
-                <div className="flex items-start justify-between gap-3">
-                  <button
-                    onClick={() => setOpenTaskId(t.id)}
-                    className="text-left font-semibold leading-snug hover:text-[var(--wine)]"
-                  >
-                    {t.title}
-                  </button>
-                  <span
-                    className="shrink-0 rounded-md border border-[var(--ink)] px-1.5 text-xs font-bold"
-                    title={`Ukuran ${t.size}`}
-                    aria-label={`Ukuran ${t.size}`}
-                  >
-                    {t.size}
-                  </span>
-                </div>
-
-                {(t.hot || t.late) && (
-                  <div className="mt-2 flex flex-wrap gap-1">
-                    {t.hot && <span className="chip chip-hot">Segera</span>}
-                    {t.late && <span className="chip chip-hot">Telat</span>}
-                  </div>
-                )}
-
-                {t.description && (
-                  <p className="mt-2 text-xs leading-relaxed text-[var(--mute)]">
-                    {t.description}
-                  </p>
-                )}
-
-                <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[var(--mute)]">
-                  {t.assignee ? (
-                    <span className="flex items-center gap-1.5">
-                      <Avatar name={t.assignee.displayName} color={t.assignee.avatarColor} size="sm" />
-                      {t.assignee.displayName}
-                    </span>
-                  ) : (
-                    <span>Belum ada PJ</span>
-                  )}
-                  {t.dueDate && (
-                    <span className={t.late ? "font-semibold text-[#a3262f]" : ""}>
-                      Deadline {formatTanggal(t.dueDate)}
-                    </span>
-                  )}
-                </div>
-
-                <div className="mt-3 space-y-2 border-t border-[var(--line)] pt-3">
-                  {canEdit &&
-                    (t.col === "butuh_bantuan" ? (
-                      <button
-                        onClick={() => tangkap(t)}
-                        disabled={busyId === t.id}
-                        className="btn btn-sm w-full disabled:opacity-50"
-                      >
-                        Ambil alih tugas ini
-                      </button>
-                    ) : (
-                      <select
-                        value={t.col}
-                        onChange={(e) => pindah(t, e.target.value as Col)}
-                        disabled={busyId === t.id}
-                        aria-label={`Pindahkan "${t.title}"`}
-                        className="h-8 w-full border border-[#c9bcb6] px-2 py-0 text-xs"
-                      >
-                        {PINDAH_KE.map((o) => (
-                          <option key={o.key} value={o.key}>
-                            {o.key === t.col
-                              ? `Sekarang di ${o.label}`
-                              : `Pindah ke ${o.label}`}
-                          </option>
-                        ))}
-                      </select>
-                    ))}
-
-                  <div className="flex items-center gap-1">
-                    <button
+              {c.tasks.map((t) => {
+                const diseret = t.id === dragId;
+                const sisip = !diseret && jadiTujuan && over?.idx === k;
+                if (!diseret) k++;
+                const bisaSeret =
+                  canEdit && t.col !== "butuh_bantuan" && busyId !== t.id;
+                const berikut = BERIKUTNYA[t.col];
+                const beres = t.col === "beres";
+                return (
+                  <div key={t.id} className="space-y-2.5">
+                    {sisip && placeholder}
+                    <article
+                      data-kartu={t.id}
+                      draggable={bisaSeret}
+                      onDragStart={(e) => {
+                        e.dataTransfer.setData("text/plain", t.id);
+                        e.dataTransfer.effectAllowed = "move";
+                        setDragId(t.id);
+                      }}
+                      onDragEnd={() => {
+                        setDragId(null);
+                        setOver(null);
+                      }}
                       onClick={() => setOpenTaskId(t.id)}
-                      className="btn btn-outline btn-sm"
+                      className={`group rounded-xl border-[1.5px] bg-white p-3.5 text-sm shadow-[0_2px_0_rgba(42,16,23,0.08)] transition hover:-translate-y-0.5 hover:border-[var(--ink)] hover:shadow-[0_3px_0_var(--ink)] motion-reduce:transition-none motion-reduce:hover:translate-y-0 ${
+                        t.late && !beres ? "border-[#e7b4b8]" : "border-[var(--line)]"
+                      } ${bisaSeret ? "cursor-grab active:cursor-grabbing" : "cursor-pointer"} ${
+                        diseret ? "opacity-40" : ""
+                      } ${busyId === t.id ? "opacity-60" : ""}`}
                     >
-                      Detail
-                    </button>
-
-                    {canEdit &&
-                      t.col !== "butuh_bantuan" &&
-                      t.col !== "beres" && (
+                      <div className="flex items-start justify-between gap-3">
                         <button
-                          onClick={() => lempar(t)}
-                          disabled={busyId === t.id}
-                          className="btn btn-ghost btn-sm whitespace-nowrap px-2 disabled:opacity-50"
-                          title="Pindahkan ke kolom Butuh Bantuan"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setOpenTaskId(t.id);
+                          }}
+                          className={`text-left font-semibold leading-snug outline-none hover:text-[var(--wine)] ${
+                            beres ? "text-[var(--mute)] line-through decoration-2" : ""
+                          }`}
                         >
-                          Minta tolong
+                          {t.title}
                         </button>
+                        <span
+                          className="shrink-0 rounded-md border-[1.5px] border-[var(--ink)] px-1.5 text-xs font-extrabold"
+                          title={`Ukuran ${t.size}`}
+                          aria-label={`Ukuran ${t.size}`}
+                        >
+                          {t.size}
+                        </span>
+                      </div>
+
+                      {t.description && !beres && (
+                        <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-[var(--mute)]">
+                          {t.description}
+                        </p>
                       )}
 
-                    {canEdit && canDelete && (
-                      <button
-                        onClick={() => hapus(t)}
-                        disabled={busyId === t.id}
-                        className="btn btn-danger btn-sm ml-auto disabled:opacity-50"
-                      >
-                        Hapus
-                      </button>
-                    )}
+                      <div className="mt-3 flex items-center gap-1.5 text-xs">
+                        {beres ? (
+                          <span className="rounded-md bg-[var(--aloe)] px-1.5 py-0.5 font-bold text-[var(--ok-text)]">
+                            Beres ✓
+                          </span>
+                        ) : (
+                          <>
+                            {t.dueDate && (
+                              <span
+                                className={`rounded-md px-1.5 py-0.5 font-semibold ${
+                                  t.late || t.hot
+                                    ? "bg-[var(--wine)] text-white"
+                                    : "bg-[var(--bg)] text-[var(--mute)]"
+                                }`}
+                              >
+                                {t.late ? "Telat · " : ""}
+                                {formatTanggal(t.dueDate)}
+                              </span>
+                            )}
+                            {t.hot && !t.late && (
+                              <span className="font-semibold text-[var(--wine)]">Segera</span>
+                            )}
+                          </>
+                        )}
+                        <span className="ml-auto" title={t.assignee?.displayName ?? "Belum ada PJ"}>
+                          {t.assignee ? (
+                            <span className="flex items-center gap-1.5 text-[var(--mute)]">
+                              <span className="hidden max-w-[90px] truncate sm:inline">
+                                {t.assignee.displayName.split(" ")[0]}
+                              </span>
+                              <Avatar
+                                name={t.assignee.displayName}
+                                color={t.assignee.avatarColor}
+                                size="sm"
+                              />
+                            </span>
+                          ) : (
+                            <span className="flex h-8 items-center rounded-full border border-dashed border-[#c9bcb6] px-2 text-[var(--mute)]">
+                              Belum ada PJ
+                            </span>
+                          )}
+                        </span>
+                      </div>
+
+                      {(canEdit || canDelete) && (
+                        <div
+                          className="mt-3 flex items-center gap-1.5 border-t border-[var(--line)] pt-3"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          {t.col === "butuh_bantuan" ? (
+                            <button
+                              onClick={() => tangkap(t)}
+                              disabled={busyId === t.id}
+                              className="btn btn-sm flex-1 disabled:opacity-50"
+                            >
+                              Ambil alih tugas ini
+                            </button>
+                          ) : berikut ? (
+                            <button
+                              onClick={() => pindah(t, berikut)}
+                              disabled={busyId === t.id}
+                              className="btn btn-outline btn-sm flex-1 justify-between disabled:opacity-50"
+                            >
+                              <span className="flex items-center gap-2">
+                                <span
+                                  aria-hidden="true"
+                                  className="h-2.5 w-2.5 rounded-full"
+                                  style={{ backgroundColor: WARNA_KOLOM[berikut] }}
+                                />
+                                Geser ke {LABEL_KOLOM[berikut]}
+                              </span>
+                              <span aria-hidden="true">→</span>
+                            </button>
+                          ) : (
+                            <span className="flex-1 text-xs text-[var(--mute)]">
+                              Kerja bagus!
+                            </span>
+                          )}
+                          <MenuAksi
+                            label={`Aksi lain untuk "${t.title}"`}
+                            items={itemMenu(t)}
+                            tombol={<span aria-hidden="true" className="text-lg leading-none">⋯</span>}
+                            className="btn btn-ghost btn-sm w-9 px-0"
+                          />
+                        </div>
+                      )}
+                    </article>
                   </div>
-                </div>
-              </article>
-            ))}
-          </section>
-        ))}
+                );
+              })}
+              {jadiTujuan && over?.idx === k && placeholder}
+            </section>
+          );
+        })}
       </div>
+
+      {xpFloat && (
+        <div
+          aria-hidden="true"
+          className="xp-float pointer-events-none fixed bottom-16 left-1/2 z-50 -translate-x-1/2 rounded-full border-2 border-[var(--ink)] bg-[var(--aloe)] px-5 py-2 font-[family-name:var(--font-display)] text-2xl font-extrabold text-[var(--wine)] shadow-[0_3px_0_var(--ink)]"
+        >
+          {xpFloat}
+        </div>
+      )}
 
       <Dialog
         open={dialog?.kind === "lempar"}
@@ -642,6 +884,8 @@ export default function KanbanPage() {
             tidak bisa dikembalikan.
         </p>
         </Dialog>
+
+      {confirmDialog}
 
       {openTaskId && (
         <TaskPanel
