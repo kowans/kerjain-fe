@@ -6,6 +6,7 @@ import { pesanError, toApiError } from "@/lib/helpers";
 import type { GuestLink } from "@/lib/types";
 import { useConfirm } from "@/components/useConfirm";
 import { salinTeks } from "@/lib/clipboard";
+import { Pesan } from "@/components/Status";
 
 // panel kelola link tamu untuk satu board (Ketua dan BPH, paket Kampus)
 export default function GuestLinkPanel({
@@ -49,8 +50,8 @@ export default function GuestLinkPanel({
     if (
       ganti &&
       !(await confirm(
-        "Link lama tidak bisa dipakai lagi setelah link baru dibuat.",
-        { title: "Buat link baru?", confirmLabel: "Buat" }
+        "Begitu link baru dibuat, link yang lama langsung mati. Jangan lupa kirim ulang link barunya ke pembina.",
+        { title: "Ganti link tamu?", confirmLabel: "Ganti link" }
       ))
     ) {
       return;
@@ -68,9 +69,10 @@ export default function GuestLinkPanel({
 
   async function cabut() {
     if (
-      !(await confirm("Pembina tidak bisa lagi membuka papan lewat link ini.", {
+      !(await confirm("Setelah dicabut, siapa pun yang pegang link ini tidak bisa membuka papan lagi.", {
         title: "Cabut link tamu?",
-        confirmLabel: "Cabut",
+        confirmLabel: "Cabut link",
+        danger: true,
       }))
     ) {
       return;
@@ -97,11 +99,17 @@ export default function GuestLinkPanel({
       setTersalin(true);
       setTimeout(() => setTersalin(false), 1600);
     } else {
-      setError("Gagal menyalin, salin manual saja.");
+      setError("Gagal menyalin otomatis. Blok link di atas lalu salin manual, ya.");
     }
   }
 
-  if (hidden || loading) return null;
+  if (hidden) return null;
+  if (loading)
+    return (
+      <section className="card p-4 text-sm text-[var(--mute)]" role="status">
+        Mengambil link tamu...
+      </section>
+    );
 
   return (
     <section className="card space-y-3 p-4">
@@ -110,18 +118,13 @@ export default function GuestLinkPanel({
           Link tamu untuk pembina
         </h2>
         <p className="text-sm text-[var(--mute)]">
-          Pembina bisa melihat papan ini tanpa login. Tampilannya hanya baca.
+          Bagikan ke dosen pembina supaya bisa memantau papan ini tanpa
+          perlu daftar akun. Mereka cuma bisa melihat, tidak bisa mengubah
+          apa pun.
         </p>
       </div>
 
-      {error && (
-        <p
-          role="alert"
-          className="rounded-lg border border-[#e7b4b8] bg-[#fbe9ea] px-4 py-2 text-sm font-medium text-[#a3262f]"
-        >
-          {error}
-        </p>
-      )}
+      {error && <Pesan jenis="error">{error}</Pesan>}
 
       {link?.enabled && url ? (
         <div className="space-y-3">
@@ -135,7 +138,7 @@ export default function GuestLinkPanel({
               className="h-10 min-w-[240px] flex-1 font-mono text-xs"
             />
             <button onClick={salin} className="btn btn-outline btn-sm">
-              {tersalin ? "Tersalin" : "Salin"}
+              {tersalin ? "Tersalin ✓" : "Salin link"}
             </button>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -144,7 +147,7 @@ export default function GuestLinkPanel({
               disabled={busy}
               className="btn btn-ghost btn-sm disabled:opacity-50"
             >
-              Buat link baru
+              Ganti link
             </button>
             <button
               onClick={cabut}
@@ -161,7 +164,7 @@ export default function GuestLinkPanel({
           disabled={busy}
           className="btn disabled:opacity-50"
         >
-          {busy ? "Membuat..." : "Buat link tamu"}
+          {busy ? "Lagi dibuat..." : "Buat link tamu"}
         </button>
       )}
 

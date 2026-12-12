@@ -3,7 +3,9 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { api, ApiError } from "@/lib/api";
+import { api } from "@/lib/api";
+import { pesanError } from "@/lib/helpers";
+import { Pesan } from "@/components/Status";
 import Logo from "@/components/Logo";
 
 // "Panitia Festival Budaya 2026" -> "panitia-festival-budaya-2026"
@@ -36,17 +38,11 @@ export default function OrgBaruPage() {
     try {
       const res = await api<{ org: { slug: string } }>("/orgs", {
         method: "POST",
-        body: { name, slug },
+        body: { name: name.trim(), slug },
       });
       router.push(`/o/${res.org.slug}`);
     } catch (err) {
-      if (err instanceof ApiError) {
-        const fields = err.details?.fields as Record<string, string> | undefined;
-        const detail = fields ? Object.values(fields).join(" ") : "";
-        setError(detail || err.message);
-      } else {
-        setError("Terjadi kesalahan.");
-      }
+      setError(pesanError(err));
     } finally {
       setLoading(false);
     }
@@ -55,12 +51,15 @@ export default function OrgBaruPage() {
   return (
     <main className="flex min-h-screen items-center justify-center p-6">
       <div className="w-full max-w-md space-y-8">
-        <Logo className="text-4xl" />
+        <Link href="/orgs" className="inline-block no-underline" aria-label="Kerjain, ke daftar organisasi">
+          <Logo className="text-4xl" />
+        </Link>
 
         <div className="space-y-1">
           <h1 className="text-3xl font-extrabold">Buat organisasi</h1>
           <p className="text-sm text-[var(--mute)]">
-            Kamu otomatis menjadi Ketua dan organisasi mulai di paket Free.
+            Kamu otomatis jadi Ketua. Organisasi baru mulai di paket Free,
+            dan bisa di-upgrade kapan saja.
           </p>
         </div>
 
@@ -82,7 +81,7 @@ export default function OrgBaruPage() {
 
           <div className="space-y-1">
             <label htmlFor="slug-org" className="text-sm font-medium">
-              Alamat (slug)
+              Alamat link
             </label>
             <input
               id="slug-org"
@@ -90,27 +89,28 @@ export default function OrgBaruPage() {
               placeholder="fesbud-2026"
               value={slug}
               onChange={(e) => {
-                setSlug(e.target.value);
+                setSlug(e.target.value.toLowerCase().replace(/\s+/g, "-"));
                 setSlugEdited(true);
               }}
+              aria-describedby="slug-bantuan"
+              autoCapitalize="none"
+              spellCheck={false}
               className="w-full"
               pattern="[a-z0-9\-]{3,40}"
-              title="3 sampai 40 huruf kecil, angka, atau tanda hubung"
+              title="Pakai huruf kecil, angka, atau tanda hubung (3 sampai 40 karakter)"
               required
             />
-            <p className="text-xs text-[var(--mute)]">
-              Huruf kecil, angka, atau tanda hubung (3 sampai 40 karakter).
+            <p id="slug-bantuan" className="text-xs text-[var(--mute)]">
+              Jadi alamat organisasimu:{" "}
+              <span className="font-mono text-[var(--ink)]">
+                /o/{slug || "nama-organisasi"}
+              </span>
+              . Pakai huruf kecil, angka, atau tanda hubung (3 sampai 40
+              karakter).
             </p>
           </div>
 
-          {error && (
-            <p
-              role="alert"
-              className="rounded-lg border border-[#e7b4b8] bg-[#fbe9ea] px-4 py-2 text-sm font-medium text-[#a3262f]"
-            >
-              {error}
-            </p>
-          )}
+          {error && <Pesan jenis="error">{error}</Pesan>}
 
           <div className="flex gap-2">
             <Link href="/orgs" className="btn btn-outline no-underline">
@@ -121,7 +121,7 @@ export default function OrgBaruPage() {
               disabled={loading}
               className="btn flex-1 disabled:opacity-50"
             >
-              {loading ? "Memproses..." : "Buat organisasi"}
+              {loading ? "Lagi dibuat..." : "Buat organisasi"}
             </button>
           </div>
         </form>

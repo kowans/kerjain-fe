@@ -20,8 +20,8 @@ export function useConfirm() {
       resolver.current = resolve;
       setState({
         message,
-        title: opts?.title ?? "Konfirmasi",
-        confirmLabel: opts?.confirmLabel ?? "Ya, lanjut",
+        title: opts?.title ?? "Yakin?",
+        confirmLabel: opts?.confirmLabel ?? "Lanjut",
         danger: opts?.danger ?? false,
       });
     });

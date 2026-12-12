@@ -7,6 +7,8 @@ import { ApiError } from "@/lib/api";
 import type { GuestBoardResponse } from "@/lib/types";
 import Logo from "@/components/Logo";
 import Avatar from "@/components/Avatar";
+import { formatTanggal, labelHari } from "@/lib/helpers";
+import { Memuat } from "@/components/Status";
 
 // halaman publik: tidak memakai api() karena tanpa token login
 async function ambilTamu(token: string): Promise<GuestBoardResponse> {
@@ -17,24 +19,21 @@ async function ambilTamu(token: string): Promise<GuestBoardResponse> {
       headers: { Accept: "application/json" },
     });
   } catch {
-    throw new ApiError(0, "INTERNAL", "Tidak bisa menghubungi server.");
+    throw new ApiError(
+      0,
+      "INTERNAL",
+      "Server belum bisa dihubungi. Cek koneksi internetmu, lalu muat ulang halaman ini."
+    );
   }
   if (!res.ok) {
     const body = await res.json().catch(() => null);
     throw new ApiError(
       res.status,
       (body?.error?.code ?? "INTERNAL") as ApiError["code"],
-      body?.error?.message ?? "Terjadi kesalahan."
+      body?.error?.message ?? "Ada yang tidak beres. Coba muat ulang sebentar lagi."
     );
   }
   return res.json();
-}
-
-function labelHari(daysLeft: number | null) {
-  if (daysLeft === null) return null;
-  if (daysLeft > 0) return `${daysLeft} hari lagi`;
-  if (daysLeft === 0) return "hari ini";
-  return "sudah lewat";
 }
 
 function TamuIsi() {
@@ -58,7 +57,7 @@ function TamuIsi() {
           setError(
             err instanceof ApiError
               ? err
-              : new ApiError(0, "INTERNAL", "Terjadi kesalahan.")
+              : new ApiError(0, "INTERNAL", "Ada yang tidak beres. Coba muat ulang sebentar lagi.")
           );
         }
       })
@@ -76,27 +75,27 @@ function TamuIsi() {
       <header className="border-b border-[var(--line)] bg-white">
         <div className="flex h-20 w-full items-center gap-4 px-6 md:px-10">
           <Logo />
-          <span className="chip ml-auto">Tampilan tamu, hanya baca</span>
+          <span className="chip ml-auto">Mode tamu · hanya bisa melihat</span>
         </div>
       </header>
 
       <main className="w-full space-y-6 px-6 py-8 md:px-10">
-        {loading && <p className="text-[var(--mute)]">Memuat...</p>}
+        {loading && <Memuat teks="Membuka papan..." />}
 
         {error && (
           <div className="card max-w-xl space-y-3">
             <h1 className="text-2xl font-extrabold">
               {error.status === 404
-                ? "Link tamu tidak ditemukan"
-                : "Papan tidak bisa dibuka"}
+                ? "Link ini sudah tidak aktif"
+                : "Papannya belum bisa dibuka"}
             </h1>
             <p className="text-sm text-[var(--mute)]">
               {error.status === 404
-                ? "Link ini salah atau sudah dicabut. Minta link baru ke pengurus organisasi."
+                ? "Mungkin link-nya salah salin, atau sudah diganti oleh pengurus. Coba minta link terbaru ke Ketua atau BPH organisasinya."
                 : error.message}
             </p>
             <Link href="/" className="btn btn-outline w-fit">
-              Ke beranda Kerjain
+              Kenalan dengan Kerjain
             </Link>
           </div>
         )}
@@ -110,9 +109,10 @@ function TamuIsi() {
                 {data.board.eventName && (
                   <p className="text-sm text-[var(--mute)]">
                     {data.board.eventName}
-                    {data.board.eventDate && ` · ${data.board.eventDate}`}
+                    {data.board.eventDate &&
+                      ` · ${formatTanggal(data.board.eventDate)}`}
                     {labelHari(data.board.daysLeft) &&
-                      ` · ${labelHari(data.board.daysLeft)}`}
+                      ` · ${labelHari(data.board.daysLeft)?.toLowerCase()}`}
                   </p>
                 )}
                 {data.board.panicMode && (
@@ -181,9 +181,11 @@ function TamuIsi() {
                             {t.assignee.displayName}
                           </span>
                         ) : (
-                          <span>Belum ada pemilik</span>
+                          <span>Belum ada PJ</span>
                         )}
-                        {t.dueDate && <span>{t.dueDate}</span>}
+                        {t.dueDate && (
+                          <span>Deadline {formatTanggal(t.dueDate)}</span>
+                        )}
                       </div>
                     </article>
                   ))}
@@ -199,7 +201,13 @@ function TamuIsi() {
 
 export default function TamuPage() {
   return (
-    <Suspense fallback={<p className="p-6 text-[var(--mute)]">Memuat...</p>}>
+    <Suspense
+      fallback={
+        <div className="px-6">
+          <Memuat />
+        </div>
+      }
+    >
       <TamuIsi />
     </Suspense>
   );

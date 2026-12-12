@@ -3,35 +3,18 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { api, ApiError } from "@/lib/api";
+import { api, type ApiError } from "@/lib/api";
+import {
+  COL_LABEL,
+  formatTanggal,
+  labelHari,
+  pesanError,
+  toApiError,
+} from "@/lib/helpers";
+import { Kosong, KotakError, Memuat, Pesan } from "@/components/Status";
 import type { Board, BoardsResponse, Col, MeResponse } from "@/lib/types";
 import TidakDitemukan from "@/components/TidakDitemukan";
 import { useConfirm } from "@/components/useConfirm";
-
-const COL_LABEL: Record<Col, string> = {
-  ide: "Ide",
-  dikerjain: "Dikerjain",
-  review: "Review",
-  beres: "Beres",
-  butuh_bantuan: "Butuh Bantuan",
-};
-
-// ambil pesan error dari API, termasuk pesan per field kalau ada
-function pesanError(err: unknown): string {
-  if (err instanceof ApiError) {
-    const fields = err.details?.fields as Record<string, string> | undefined;
-    const detail = fields ? Object.values(fields).join(" ") : "";
-    return detail || err.message;
-  }
-  return "Terjadi kesalahan.";
-}
-
-function labelHari(b: Board) {
-  if (b.daysLeft === null) return null;
-  if (b.daysLeft > 0) return `${b.daysLeft} hari lagi`;
-  if (b.daysLeft === 0) return "Hari ini!";
-  return "Sudah lewat";
-}
 
 export default function BoardsPage() {
   const { slug } = useParams<{ slug: string }>();
@@ -51,6 +34,7 @@ export default function BoardsPage() {
   const [eventDate, setEventDate] = useState("");
   const [formError, setFormError] = useState("");
   const [saving, setSaving] = useState(false);
+  const [notice, setNotice] = useState("");
 
   const canManage = role === "owner" || role === "admin";
 
@@ -64,11 +48,7 @@ export default function BoardsPage() {
       setData(res);
     } catch (err) {
       setData(null);
-      setError(
-        err instanceof ApiError
-          ? err
-          : new ApiError(0, "INTERNAL", "Terjadi kesalahan.")
-      );
+      setError(toApiError(err));
     } finally {
       setLoading(false);
     }
@@ -98,6 +78,7 @@ export default function BoardsPage() {
       if (eventDate) body.eventDate = eventDate;
 
       await api<Board>(`/o/${slug}/boards`, { method: "POST", body });
+      setNotice(`Board "${body.name}" siap dipakai. Yuk mulai isi tugasnya.`);
 
       setName("");
       setEventName("");
@@ -116,9 +97,9 @@ export default function BoardsPage() {
     if (
       archived &&
       !(await confirm(
-        `Arsipkan board "${b.name}"? Kuota board akan kembali tersedia.`,
+        `Board "${b.name}" akan dipindah ke arsip. Isinya tetap aman dan bisa dipulihkan kapan saja, dan slot board-mu bertambah satu.`,
         {
-          title: "Arsipkan board?",
+          title: "Arsipkan board ini?",
           confirmLabel: "Arsipkan",
         }
       ))
@@ -126,11 +107,17 @@ export default function BoardsPage() {
       return;
     }
     setActionError("");
+    setNotice("");
     try {
       await api<Board>(`/o/${slug}/boards/${b.id}`, {
         method: "PATCH",
         body: { archived },
       });
+      setNotice(
+        archived
+          ? `"${b.name}" sudah diarsipkan.`
+          : `"${b.name}" aktif lagi.`
+      );
       await load();
     } catch (err) {
       setActionError(pesanError(err));
@@ -146,27 +133,40 @@ export default function BoardsPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="space-y-1">
-          <h1 className="text-3xl font-extrabold">Board</h1>
+          <h1 className="text-3xl font-extrabold">
+            {showArchived ? "Arsip board" : "Board"}
+          </h1>
           {data && !showArchived && (
             <p className="text-sm text-[var(--mute)]">
-              Terpakai{" "}
-              <span className="font-semibold text-[var(--ink)]">
-                {data.usage.used}
-                {data.usage.limit !== null
-                  ? ` dari ${data.usage.limit}`
-                  : " (tanpa batas)"}
-              </span>{" "}
-              board aktif
+              {data.usage.limit !== null ? (
+                <>
+                  <span className="font-semibold text-[var(--ink)]">
+                    {data.usage.used} dari {data.usage.limit}
+                  </span>{" "}
+                  slot board aktif sudah terpakai
+                </>
+              ) : (
+                <>
+                  <span className="font-semibold text-[var(--ink)]">
+                    {data.usage.used}
+                  </span>{" "}
+                  board aktif, tanpa batas
+                </>
+              )}
             </p>
           )}
         </div>
 
         <div className="flex items-center gap-2">
           <button
-            onClick={() => setShowArchived((v) => !v)}
+            onClick={() => {
+              setShowArchived((v) => !v);
+              setNotice("");
+              setActionError("");
+            }}
             className="btn btn-outline"
           >
-            {showArchived ? "Lihat board aktif" : "Lihat arsip"}
+            {showArchived ? "← Board aktif" : "Lihat arsip"}
           </button>
           {canManage && !showArchived && (
             <button
@@ -176,7 +176,7 @@ export default function BoardsPage() {
               }}
               className={formOpen ? "btn btn-outline" : "btn"}
             >
-              {formOpen ? "Tutup" : "+ Buat board"}
+              {formOpen ? "Batal" : "+ Buat board"}
             </button>
           )}
         </div>
@@ -185,20 +185,21 @@ export default function BoardsPage() {
       {/* info untuk yang tidak boleh buat board */}
       {role && !canManage && !showArchived && (
         <p className="text-sm text-[var(--mute)]">
-          Hanya Ketua dan BPH yang bisa membuat atau mengarsipkan board.
+          Board dibuat dan diarsipkan oleh Ketua atau BPH. Kamu tetap bisa
+          membuka dan mengisi tugas di dalamnya.
         </p>
       )}
 
       {/* peringatan kuota penuh */}
       {canManage && penuh && !showArchived && (
-        <p className="rounded-lg border border-[#d9bfb2] bg-[#f5ebe6] px-4 py-3 text-sm">
-          Kuota board paket {data?.usage.limit === 2 ? "Free" : "ini"} sudah
-          penuh. Arsipkan board lama atau upgrade paket di{" "}
+        <Pesan jenis="info">
+          Slot board di paketmu sudah penuh. Arsipkan board yang sudah
+          selesai, atau naik paket di{" "}
           <Link href={`/o/${slug}/settings`} className="font-semibold">
             Pengaturan
           </Link>
           .
-        </p>
+        </Pesan>
       )}
 
       {/* form buat board */}
@@ -207,12 +208,20 @@ export default function BoardsPage() {
           <h2 className="font-[family-name:var(--font-body)] text-lg font-bold">
             Board baru
           </h2>
+          <p className="text-sm text-[var(--mute)]">
+            Satu board biasanya untuk satu acara atau satu proker. Kalau
+            tanggal acaranya diisi, hitung mundur ke hari H langsung jalan.
+          </p>
 
           <div className="space-y-1">
-            <label className="text-sm font-medium">Nama board</label>
+            <label htmlFor="board-nama" className="text-sm font-medium">
+              Nama board
+            </label>
             <input
+              id="board-nama"
+              autoFocus
               type="text"
-              placeholder="Acara Utama"
+              placeholder="Contoh: Persiapan Festival Budaya"
               value={name}
               onChange={(e) => setName(e.target.value)}
               className="w-full"
@@ -222,10 +231,11 @@ export default function BoardsPage() {
 
           <div className="grid gap-4 md:grid-cols-2">
             <div className="space-y-1">
-              <label className="text-sm font-medium">
-                Nama acara (opsional)
+              <label htmlFor="board-acara" className="text-sm font-medium">
+                Nama acara <span className="font-normal text-[var(--mute)]">(boleh dikosongkan)</span>
               </label>
               <input
+                id="board-acara"
                 type="text"
                 placeholder="Festival Budaya"
                 value={eventName}
@@ -234,10 +244,11 @@ export default function BoardsPage() {
               />
             </div>
             <div className="space-y-1">
-              <label className="text-sm font-medium">
-                Tanggal acara (opsional)
+              <label htmlFor="board-tanggal" className="text-sm font-medium">
+                Tanggal acara <span className="font-normal text-[var(--mute)]">(boleh dikosongkan)</span>
               </label>
               <input
+                id="board-tanggal"
                 type="date"
                 value={eventDate}
                 onChange={(e) => setEventDate(e.target.value)}
@@ -246,49 +257,65 @@ export default function BoardsPage() {
             </div>
           </div>
 
-          {formError && (
-            <p
-              role="alert"
-              className="rounded-lg border border-[#e7b4b8] bg-[#fbe9ea] px-4 py-2 text-sm font-medium text-[#a3262f]"
-            >
-              {formError}
-            </p>
-          )}
+          {formError && <Pesan jenis="error">{formError}</Pesan>}
 
           <button
             type="submit"
             disabled={saving}
             className="btn disabled:opacity-50"
           >
-            {saving ? "Menyimpan..." : "Simpan board"}
+            {saving ? "Lagi dibuat..." : "Buat board"}
           </button>
         </form>
       )}
 
+      {notice && (
+        <Pesan jenis="ok" onTutup={() => setNotice("")}>
+          {notice}
+        </Pesan>
+      )}
       {actionError && (
-        <p
-          role="alert"
-          className="rounded-lg border border-[#e7b4b8] bg-[#fbe9ea] px-4 py-2 text-sm font-medium text-[#a3262f]"
-        >
+        <Pesan jenis="error" onTutup={() => setActionError("")}>
           {actionError}
-        </p>
+        </Pesan>
       )}
 
-      {loading && <p className="text-[var(--mute)]">Memuat...</p>}
+      {loading && !data && <Memuat />}
       {error && error.status !== 404 && (
-        <p className="text-[#a3262f]">{error.message}</p>
+        <KotakError pesan={error.message} onRetry={load} />
       )}
 
       {/* daftar board */}
-      {!loading && data && data.items.length === 0 && (
-        <p className="text-sm text-[var(--mute)]">
-          {showArchived ? "Belum ada board di arsip." : "Belum ada board."}
-        </p>
-      )}
+      {!loading && data && data.items.length === 0 &&
+        (showArchived ? (
+          <Kosong
+            judul="Arsip masih kosong"
+            isi="Board yang sudah selesai dan diarsipkan akan disimpan di sini."
+          />
+        ) : (
+          <Kosong
+            judul="Belum ada board"
+            isi={
+              canManage
+                ? "Buat board pertama untuk acara atau proker yang sedang jalan."
+                : "Belum ada board di organisasi ini. Tunggu Ketua atau BPH membuatnya, ya."
+            }
+            aksi={
+              canManage && !formOpen
+                ? { label: "+ Buat board", onClick: () => setFormOpen(true) }
+                : undefined
+            }
+          />
+        ))}
 
       <div className="grid gap-6 md:grid-cols-2">
         {data?.items.map((b) => {
-          const hari = labelHari(b);
+          const hari = labelHari(b.daysLeft);
+          const total = Object.values(b.taskCounts).reduce(
+            (a: number, n) => a + (n ?? 0),
+            0
+          );
+          const beres = b.taskCounts.beres ?? 0;
           const counts = (Object.keys(COL_LABEL) as Col[]).filter(
             (k) => (b.taskCounts[k] ?? 0) > 0 || k !== "butuh_bantuan"
           );
@@ -302,7 +329,7 @@ export default function BoardsPage() {
                   {b.eventName && (
                     <p className="text-sm text-[var(--mute)]">
                       {b.eventName}
-                      {b.eventDate && ` · ${b.eventDate}`}
+                      {b.eventDate && ` · ${formatTanggal(b.eventDate)}`}
                     </p>
                   )}
                 </div>
@@ -314,11 +341,30 @@ export default function BoardsPage() {
                 </div>
               </div>
 
-              <p className="text-xs text-[var(--mute)]">
-                {counts
-                  .map((k) => `${COL_LABEL[k]} ${b.taskCounts[k] ?? 0}`)
-                  .join(" · ")}
-              </p>
+              {total > 0 ? (
+                <div className="space-y-1.5">
+                  <div
+                    className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--line)]"
+                    role="progressbar"
+                    aria-label="Tugas beres"
+                    aria-valuenow={beres}
+                    aria-valuemin={0}
+                    aria-valuemax={total}
+                  >
+                    <div
+                      className="h-full rounded-full bg-[var(--calliste)]"
+                      style={{ width: `${(beres / total) * 100}%` }}
+                    />
+                  </div>
+                  <p className="text-xs text-[var(--mute)]">
+                    {counts
+                      .map((k) => `${COL_LABEL[k]} ${b.taskCounts[k] ?? 0}`)
+                      .join(" · ")}
+                  </p>
+                </div>
+              ) : (
+                <p className="text-xs text-[var(--mute)]">Belum ada tugas.</p>
+              )}
 
               <div className="flex items-center justify-between border-t border-[var(--line)] pt-4">
                 <div className="flex flex-wrap items-center gap-2">

@@ -8,6 +8,7 @@ import { toApiError } from "@/lib/helpers";
 import type { RadarResponse } from "@/lib/types";
 import TidakDitemukan from "@/components/TidakDitemukan";
 import Avatar from "@/components/Avatar";
+import { Kosong, KotakError, Memuat, Pesan } from "@/components/Status";
 
 // tanggal hari ini dalam WIB, format YYYY-MM-DD
 function hariIniWib(): string {
@@ -29,6 +30,7 @@ export default function RadarPage() {
   const [data, setData] = useState<RadarResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<ApiError | null>(null);
+  const [ulang, setUlang] = useState(0);
 
   useEffect(() => {
     let batal = false;
@@ -52,7 +54,7 @@ export default function RadarPage() {
     return () => {
       batal = true;
     };
-  }, [slug, from, days]);
+  }, [slug, from, days, ulang]);
 
   if (error?.status === 404) return <TidakDitemukan />;
 
@@ -65,11 +67,20 @@ export default function RadarPage() {
         <div className="space-y-1">
           <h1 className="text-3xl font-extrabold">Workload Radar</h1>
           <p className="max-w-[60ch] text-sm text-[var(--mute)]">
-            Jumlah tugas belum beres per anggota, dihitung dari deadline tiap
-            hari.
+            Lihat siapa yang lagi kebanyakan tugas dalam beberapa hari ke
+            depan. Angka di tiap kotak adalah jumlah tugas belum beres yang
+            deadline-nya jatuh di hari itu.
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        {!dibatasi && (
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            onClick={() => setFrom(hariIniWib())}
+            disabled={from === hariIniWib()}
+            className="btn btn-ghost btn-sm disabled:opacity-50"
+          >
+            Hari ini
+          </button>
           <input
             type="date"
             value={from}
@@ -87,32 +98,42 @@ export default function RadarPage() {
             <option value={14}>14 hari</option>
           </select>
         </div>
+        )}
       </div>
 
-      {loading && <p className="text-[var(--mute)]">Memuat...</p>}
+      {loading && !data && <Memuat />}
 
       {error?.code === "FEATURE_NOT_IN_PLAN" && (
-        <p className="rounded-lg border border-[#d9bfb2] bg-[#f5ebe6] px-4 py-3 text-sm">
-          Workload Radar tidak termasuk paket organisasi ini. Upgrade ke Pro di{" "}
+        <Pesan jenis="info">
+          Workload Radar ada di paket Pro dan Kampus. Ketua bisa naik paket
+          lewat{" "}
           <Link href={`/o/${slug}/settings`} className="font-semibold">
             Pengaturan
           </Link>
           .
-        </p>
+        </Pesan>
       )}
       {error?.code === "FORBIDDEN_ROLE" && (
-        <p className="rounded-lg border border-[#d9bfb2] bg-[#f5ebe6] px-4 py-3 text-sm">
-          Radar hanya bisa dilihat oleh Ketua, BPH, dan Pembina.
-        </p>
+        <Pesan jenis="info">
+          Radar cuma bisa dibuka oleh Ketua, BPH, dan Pembina. Kalau merasa
+          tugasmu kebanyakan, coba ngobrol langsung sama BPH divisimu.
+        </Pesan>
       )}
-      {error && !dibatasi && <p className="text-[#a3262f]">{error.message}</p>}
+      {error && !dibatasi && (
+        <KotakError pesan={error.message} onRetry={() => setUlang((n) => n + 1)} />
+      )}
 
       {data && data.rows.length === 0 && (
-        <p className="text-sm text-[var(--mute)]">Belum ada anggota.</p>
+        <Kosong judul="Belum ada anggota yang bisa dipantau" />
       )}
 
       {data && data.rows.length > 0 && (
-        <div className="card overflow-x-auto p-0">
+        <div
+          className={`card overflow-x-auto p-0 transition-opacity ${
+            loading ? "opacity-50" : ""
+          }`}
+          aria-busy={loading}
+        >
           <table className="w-full min-w-[640px] text-sm">
             <thead>
               <tr className="border-b border-[var(--line)] bg-[var(--bg)] text-left">
@@ -125,7 +146,7 @@ export default function RadarPage() {
                     {d.slice(8, 10)}/{d.slice(5, 7)}
                   </th>
                 ))}
-                <th className="px-4 py-3 text-center font-semibold">Aktif</th>
+                <th className="px-4 py-3 text-center font-semibold">Total aktif</th>
               </tr>
             </thead>
             <tbody>
@@ -142,11 +163,15 @@ export default function RadarPage() {
                         size="sm"
                       />
                       <span className="font-medium">{r.user.displayName}</span>
-                      {r.overload && <span className="chip chip-hot">Overload</span>}
+                      {r.overload && <span className="chip chip-hot">Kewalahan</span>}
                     </span>
                   </td>
                   {r.perDay.map((n, i) => (
-                    <td key={i} className="px-1 py-1.5">
+                    <td
+                      key={i}
+                      className="px-1 py-1.5"
+                      aria-label={`${r.user.displayName}, ${data.days[i]}: ${n} tugas`}
+                    >
                       <div
                         className={`flex h-9 items-center justify-center rounded-md ${warnaSel(
                           n,
@@ -173,7 +198,7 @@ export default function RadarPage() {
 
       {data && (
         <div className="space-y-2">
-          <ul className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[var(--mute)]">
+          <ul aria-label="Keterangan warna" className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[var(--mute)]">
             <li className="flex items-center gap-1.5">
               <span className="h-3 w-3 rounded bg-[var(--aloe)]" />
               Ringan
@@ -184,12 +209,14 @@ export default function RadarPage() {
             </li>
             <li className="flex items-center gap-1.5">
               <span className="h-3 w-3 rounded bg-[var(--wine)]" />
-              Overload
+              Kewalahan
             </li>
           </ul>
           <p className="text-xs text-[var(--mute)]">
-            Overload = lebih dari {data.overloadThreshold} tugas aktif. Tugas
-            tanpa deadline hanya masuk kolom &quot;Aktif&quot;.
+            Dianggap kewalahan kalau pegang lebih dari{" "}
+            {data.overloadThreshold} tugas aktif. Tugas tanpa deadline tidak
+            muncul di kotak harian, tapi tetap dihitung di &quot;Total
+            aktif&quot;.
           </p>
         </div>
       )}

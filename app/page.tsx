@@ -5,65 +5,65 @@ import Logo from "@/components/Logo";
 const FITUR = [
   {
     judul: "Papan kanban",
-    isi: "Empat kolom: Ide, Dikerjain, Review, Beres. Tiap kartu punya ukuran S/M/L, pemilik, dan deadline.",
+    isi: "Empat kolom: Ide, Dikerjain, Review, Beres. Tiap kartu jelas siapa PJ-nya, seberapa berat, dan kapan harus selesai.",
   },
   {
-    judul: "Countdown hari H",
-    isi: "Board terikat tanggal acara dan menampilkan H-sekian. Kartu yang deadline-nya dekat diberi label merah.",
+    judul: "Hitung mundur ke hari H",
+    isi: "Pasang tanggal acara, papan langsung menghitung H-berapa. Kartu yang deadline-nya mepet ditandai merah.",
   },
   {
     judul: "XP dan leaderboard",
-    isi: "Kartu yang masuk Beres otomatis memberi XP, lalu peringkat mingguan bergerak.",
+    isi: "Tiap kartu yang beres menambah XP. Lumayan buat bikin rapat evaluasi lebih seru.",
   },
   {
     judul: "Workload Radar",
-    isi: "Heatmap beban tugas per anggota. Siapa yang overload langsung kelihatan, jadi tugas bisa dibagi ulang.",
+    isi: "Kelihatan siapa yang lagi kebanyakan tugas dan siapa yang masih longgar, jadi pembagian kerja bisa lebih adil.",
   },
   {
-    judul: "Colek dan Lempar Tugas",
-    isi: "Ingatkan pemilik kartu dengan pesan lucu, atau lempar kartu ke kolom Butuh Bantuan supaya teman bisa menangkapnya.",
+    judul: "Colek dan lempar tugas",
+    isi: "Ingatkan teman tanpa harus spam grup. Kalau kewalahan, lempar kartumu ke kolom Butuh Bantuan biar ada yang ambil alih.",
   },
   {
     judul: "Mode Panik",
-    isi: "Di H-3 board berubah merah dan hanya menampilkan tugas yang belum beres.",
+    isi: "Mulai H-3, papan berubah merah dan cuma menampilkan yang belum beres. Fokus ke yang penting saja.",
   },
 ];
 
 const LANGKAH = [
   {
     judul: "Buat organisasi",
-    isi: "Ketua mendaftar, membuat organisasi, dan membagikan kode undangan.",
+    isi: "Daftar, buat organisasi, lalu bagikan kode undangan ke grup panitia.",
   },
   {
     judul: "Ajak anggota",
-    isi: "Anggota bergabung lewat kode. Ketua mengatur role dan divisi.",
+    isi: "Anggota masuk pakai kode itu. Ketua tinggal atur role dan divisinya.",
   },
   {
     judul: "Buat board acara",
-    isi: "Isi tanggal hari H, bagi tugas, dan tentukan ukuran, pemilik, serta deadline tiap kartu.",
+    isi: "Isi tanggal hari H, lalu pecah kerjaan jadi kartu lengkap dengan PJ dan deadline.",
   },
   {
     judul: "Geser sampai Beres",
-    isi: "Setiap kartu yang selesai memberi XP, menggerakkan leaderboard, dan membuka badge.",
+    isi: "Kartu yang selesai memberi XP, menggeser posisi di leaderboard, dan bisa membuka badge.",
   },
   {
-    judul: "Pantau sampai hari H",
-    isi: "Pengurus memantau Workload Radar, mencolek yang diam, dan memindahkan tugas dari yang kewalahan.",
+    judul: "Kawal sampai hari H",
+    isi: "Cek Workload Radar, colek yang belum gerak, dan oper tugas dari yang sudah kewalahan.",
   },
 ];
 
 const UNTUK = [
   {
     nama: "Himpunan dan BEM",
-    isi: "Program kerja setahun dengan banyak divisi, butuh pantauan beban kerja.",
+    isi: "Proker setahun dengan banyak divisi, dan pengurus perlu tahu siapa yang lagi keteteran.",
   },
   {
     nama: "Panitia acara",
-    isi: "Satu board per acara, countdown ke hari H, dan Mode Panik saat waktu mepet.",
+    isi: "Satu board per acara, hitung mundur ke hari H, dan Mode Panik waktu sudah mepet.",
   },
   {
     nama: "UKM dan komunitas",
-    isi: "Tim kecil yang cukup dengan paket Free.",
+    isi: "Tim kecil yang butuh papan tugas sederhana. Paket Free sudah cukup.",
   },
 ];
 
@@ -116,9 +116,10 @@ export default function Home() {
                 Kerjaan panitia rapi, deadline nggak bikin panik
               </h1>
               <p className="max-w-[48ch] text-lg">
-                Task board untuk organisasi mahasiswa dan kepanitiaan acara.
-                Papan kanban, countdown hari H, XP, dan radar beban kerja dalam
-                satu tempat.
+                Papan tugas buat organisasi mahasiswa dan panitia acara. Semua
+                kerjaan kelihatan di satu tempat, lengkap dengan hitung mundur
+                ke hari H, jadi nggak perlu lagi tanya &ldquo;ini siapa yang
+                pegang?&rdquo; di grup.
               </p>
               <div className="flex flex-wrap gap-3">
                 <Link href="/daftar" className="btn">
@@ -163,7 +164,7 @@ export default function Home() {
         {/* fitur */}
         <section className="w-full space-y-8 px-6 py-16 md:px-10">
           <h2 className="max-w-[24ch] text-3xl font-extrabold md:text-4xl">
-            Semua yang dibutuhkan panitia, di satu papan
+            Yang biasanya bikin repot, kami rapikan
           </h2>
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
             {FITUR.map((f) => (
@@ -181,7 +182,7 @@ export default function Home() {
         <section className="bg-[var(--soft)]">
           <div className="w-full space-y-8 px-6 py-16 md:px-10">
             <h2 className="text-3xl font-extrabold md:text-4xl">
-              Dari buat organisasi sampai hari H
+              Cara pakainya
             </h2>
             <ol className="grid gap-4 md:grid-cols-5">
               {LANGKAH.map((l, i) => (
@@ -201,7 +202,7 @@ export default function Home() {
 
         {/* untuk siapa */}
         <section className="w-full space-y-8 px-6 py-16 md:px-10">
-          <h2 className="text-3xl font-extrabold md:text-4xl">Cocok untuk</h2>
+          <h2 className="text-3xl font-extrabold md:text-4xl">Cocok buat siapa?</h2>
           <div className="grid gap-4 md:grid-cols-3">
             {UNTUK.map((u) => (
               <div key={u.nama} className="card space-y-2">
@@ -219,10 +220,10 @@ export default function Home() {
           <div className="flex w-full flex-wrap items-center justify-between gap-6 px-6 py-14 md:px-10">
             <div className="space-y-2">
               <h2 className="max-w-[24ch] text-3xl font-extrabold">
-                Mulai dari paket Free, naik kapan saja
+                Coba gratis dulu, upgrade kalau perlu
               </h2>
               <p className="text-[#f1d9dd]">
-                2 board aktif dan 15 anggota tanpa biaya.
+                Paket Free sudah dapat 2 board aktif dan 15 anggota.
               </p>
             </div>
             <div className="flex flex-wrap gap-3">
@@ -246,7 +247,7 @@ export default function Home() {
       <footer className="border-t border-[var(--line)] bg-white">
         <div className="flex w-full flex-wrap items-center justify-between gap-3 px-6 py-6 text-sm text-[var(--mute)] md:px-10">
           <Logo className="text-2xl" />
-          <span>Task board untuk organisasi dan kepanitiaan.</span>
+          <span>Papan tugas buat organisasi dan kepanitiaan.</span>
         </div>
       </footer>
     </div>

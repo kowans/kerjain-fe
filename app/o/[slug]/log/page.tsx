@@ -3,39 +3,16 @@
 import { useCallback, useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { api, type ApiError } from "@/lib/api";
-import { formatWaktu, pesanError, toApiError } from "@/lib/helpers";
+import {
+  ACTION_LABEL,
+  formatWaktu,
+  pesanError,
+  ringkas,
+  toApiError,
+} from "@/lib/helpers";
+import { Kosong, KotakError, Memuat } from "@/components/Status";
 import type { LogItem, LogResponse } from "@/lib/types";
 import TidakDitemukan from "@/components/TidakDitemukan";
-
-const ACTION_LABEL: Record<string, string> = {
-  "member.joined": "Anggota bergabung",
-  "member.left": "Anggota keluar",
-  "member.role_changed": "Role diubah",
-  "board.created": "Board dibuat",
-  "board.archived": "Board diarsipkan",
-  "task.created": "Tugas dibuat",
-  "task.moved": "Tugas dipindah",
-  "task.thrown": "Tugas dilempar",
-  "task.caught": "Tugas ditangkap",
-  "task.deleted": "Tugas dihapus",
-  "nudge.sent": "Colek terkirim",
-  "plan.changed": "Paket diubah",
-  "quota.blocked": "Kuota menolak aksi",
-  "access.denied": "Akses ditolak",
-};
-
-// ringkasan isi meta supaya mudah dibaca
-function ringkas(it: LogItem): string {
-  const m = it.meta ?? {};
-  const bagian: string[] = [];
-  if (typeof m.title === "string") bagian.push(`"${m.title}"`);
-  if (typeof m.from === "string" && typeof m.to === "string")
-    bagian.push(`${m.from} → ${m.to}`);
-  if (typeof m.path === "string") bagian.push(m.path);
-  if (bagian.length === 0 && Object.keys(m).length > 0)
-    return JSON.stringify(m);
-  return bagian.join(" · ");
-}
 
 export default function LogPage() {
   const { slug } = useParams<{ slug: string }>();
@@ -46,6 +23,7 @@ export default function LogPage() {
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
   const [moreError, setMoreError] = useState("");
+  const [ulang, setUlang] = useState(0);
 
   const fetchPage = useCallback(
     async (cursor: number | null) => {
@@ -82,7 +60,7 @@ export default function LogPage() {
     return () => {
       batal = true;
     };
-  }, [fetchPage]);
+  }, [fetchPage, ulang]);
 
   async function muatLagi() {
     if (nextCursor === null) return;
@@ -104,14 +82,19 @@ export default function LogPage() {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-3xl font-extrabold">Log aktivitas</h1>
+        <div className="space-y-1">
+          <h1 className="text-3xl font-extrabold">Log aktivitas</h1>
+          <p className="text-sm text-[var(--mute)]">
+            Catatan semua yang terjadi di organisasi ini, dari yang terbaru.
+          </p>
+        </div>
         <select
           value={action}
           onChange={(e) => setAction(e.target.value)}
-          aria-label="Filter aksi"
+          aria-label="Saring jenis aktivitas"
           className="h-10 text-sm"
         >
-          <option value="">Semua aksi</option>
+          <option value="">Semua aktivitas</option>
           {Object.entries(ACTION_LABEL).map(([k, label]) => (
             <option key={k} value={k}>
               {label}
@@ -120,11 +103,25 @@ export default function LogPage() {
         </select>
       </div>
 
-      {loading && <p className="text-[var(--mute)]">Memuat...</p>}
-      {error && <p className="text-[#a3262f]">{error.message}</p>}
+      {loading && <Memuat />}
+      {error && (
+        <KotakError pesan={error.message} onRetry={() => setUlang((n) => n + 1)} />
+      )}
 
       {!loading && !error && items.length === 0 && (
-        <p className="text-sm text-[var(--mute)]">Belum ada aktivitas.</p>
+        <Kosong
+          judul={action ? "Tidak ada aktivitas jenis ini" : "Belum ada aktivitas"}
+          isi={
+            action
+              ? "Coba pilih jenis aktivitas lain, atau tampilkan semuanya."
+              : "Begitu ada yang membuat board, menambah tugas, atau bergabung, catatannya muncul di sini."
+          }
+          aksi={
+            action
+              ? { label: "Tampilkan semua", onClick: () => setAction("") }
+              : undefined
+          }
+        />
       )}
 
       <ul className="space-y-2">
@@ -174,7 +171,7 @@ export default function LogPage() {
           disabled={loadingMore}
           className="btn btn-outline disabled:opacity-50"
         >
-          {loadingMore ? "Memuat..." : "Muat lebih banyak"}
+          {loadingMore ? "Mengambil..." : "Tampilkan yang lebih lama"}
         </button>
       )}
     </div>

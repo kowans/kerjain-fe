@@ -2,7 +2,15 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { api } from "@/lib/api";
-import { ACTION_LABEL, formatWaktu, pesanError, ringkas } from "@/lib/helpers";
+import {
+  ACTION_LABEL,
+  COL_LABEL,
+  formatTanggal,
+  formatWaktu,
+  pesanError,
+  ringkas,
+} from "@/lib/helpers";
+import { KotakError, Memuat } from "@/components/Status";
 import type { BoardMember, NudgeResponse, Task, TaskDetail } from "@/lib/types";
 
 type Props = {
@@ -15,13 +23,6 @@ type Props = {
   onChanged: () => void;
 };
 
-const COL_LABEL: Record<string, string> = {
-  ide: "Ide",
-  dikerjain: "Dikerjain",
-  review: "Review",
-  beres: "Beres",
-  butuh_bantuan: "Butuh Bantuan",
-};
 
 export default function TaskPanel({
   slug,
@@ -74,6 +75,15 @@ export default function TaskPanel({
     load();
   }, [load]);
 
+  // kunci scroll halaman selama panel terbuka
+  useEffect(() => {
+    const awal = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = awal;
+    };
+  }, []);
+
   // tutup dengan tombol Escape
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -100,20 +110,20 @@ export default function TaskPanel({
     if ((dueDate || null) !== task.dueDate) body.dueDate = dueDate || null;
 
     if (Object.keys(body).length === 0) {
-      setSaveMsg("Tidak ada perubahan.");
+      setSaveMsg("Belum ada yang diubah.");
       return;
     }
 
     setSaving(true);
-        try {
-        await api<Task>(`/o/${slug}/tasks/${taskId}`, { method: "PATCH", body });
-        onChanged();
-        onClose();
-        } catch (err) {
-        setSaveError(pesanError(err));
-        } finally {
-        setSaving(false);
-        }
+    try {
+      await api<Task>(`/o/${slug}/tasks/${taskId}`, { method: "PATCH", body });
+      onChanged();
+      onClose();
+    } catch (err) {
+      setSaveError(pesanError(err));
+    } finally {
+      setSaving(false);
+    }
   }
 
   async function handleNudge() {
@@ -127,7 +137,9 @@ export default function TaskPanel({
         body: { message: nudgeMessage.trim() },
       });
       setNudgeMsg(
-        `Colekan terkirim ke ${res.to.displayName}. Sisa colek hari ini: ${res.remainingToday}.`
+        res.remainingToday > 0
+          ? `${res.to.displayName} sudah dicolek. Masih bisa ${res.remainingToday} kali lagi hari ini.`
+          : `${res.to.displayName} sudah dicolek. Jatah colek kartu ini untuk hari ini sudah habis.`
       );
       setNudgeMessage("");
       await load();
@@ -139,35 +151,57 @@ export default function TaskPanel({
     }
   }
 
-  const bisaColek =
-    !!task &&
-    !!task.assignee &&
-    task.col !== "beres" &&
-    task.assignee.id !== myUserId;
+  // alasan kenapa tombol colek tidak muncul, supaya tidak membingungkan
+  let alasanTidakColek = "";
+  if (task) {
+    if (!task.assignee)
+      alasanTidakColek =
+        "Tugas ini belum ada PJ-nya, jadi belum ada yang bisa dicolek.";
+    else if (task.col === "beres")
+      alasanTidakColek = "Tugas ini sudah beres, tidak perlu dicolek lagi.";
+    else if (task.assignee.id === myUserId)
+      alasanTidakColek = "Ini tugasmu sendiri. Semangat!";
+  }
+  const bisaColek = !!task && alasanTidakColek === "";
+  const jatahHabis = !!task && task.nudgesToday >= 3;
 
   return (
     <div
-        className="fixed inset-0 z-40 flex items-center justify-center bg-[rgba(42,16,23,0.4)] p-4"
-        onClick={onClose}
+      className="fixed inset-0 z-40 flex items-center justify-center bg-[rgba(42,16,23,0.4)] p-4"
+      onClick={onClose}
     >
       <aside
         role="dialog"
         aria-modal="true"
-        aria-label="Detail tugas"
+        aria-labelledby="judul-panel-tugas"
         className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* header panel, tetap terlihat saat isi digulir */}
-        <div className="sticky top-0 z-10 flex items-center justify-between border-b border-[var(--line)] bg-white px-6 py-4">
-          <h2 className="text-xl font-extrabold">Detail tugas</h2>
-          <button onClick={onClose} className="btn btn-outline btn-sm">
+        <div className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-[var(--line)] bg-white px-6 py-4">
+          <h2 id="judul-panel-tugas" className="min-w-0 truncate text-xl font-extrabold">
+            {task ? task.title : "Detail tugas"}
+          </h2>
+          <button
+            onClick={onClose}
+            className="btn btn-outline btn-sm shrink-0"
+            aria-label="Tutup detail tugas"
+          >
             Tutup
           </button>
         </div>
 
         <div className="space-y-6 px-6 py-6">
-          {loading && <p className="text-[var(--mute)]">Memuat...</p>}
-          {loadError && <p className="text-[#a3262f]">{loadError}</p>}
+          {loading && !task && <Memuat teks="Membuka tugas..." />}
+          {loadError && (
+            <KotakError
+              pesan={loadError}
+              onRetry={() => {
+                setLoading(true);
+                load();
+              }}
+            />
+          )}
 
           {task && (
             <>
@@ -175,6 +209,11 @@ export default function TaskPanel({
                 <span className="chip">
                   {COL_LABEL[task.col] ?? task.col}
                 </span>
+                {task.dueDate && (
+                  <span className="chip">
+                    Deadline {formatTanggal(task.dueDate)}
+                  </span>
+                )}
                 {task.late && <span className="chip chip-hot">Telat</span>}
                 {task.hot && <span className="chip chip-hot">Segera</span>}
               </div>
@@ -182,8 +221,11 @@ export default function TaskPanel({
               {/* edit tugas */}
               <form onSubmit={handleSave} className="space-y-4">
                 <div className="space-y-1">
-                  <label className="text-sm font-medium">Judul</label>
+                  <label htmlFor="tp-judul" className="text-sm font-medium">
+                    Judul
+                  </label>
                   <input
+                    id="tp-judul"
                     type="text"
                     value={title}
                     onChange={(e) => setTitle(e.target.value)}
@@ -194,20 +236,27 @@ export default function TaskPanel({
                 </div>
 
                 <div className="space-y-1">
-                  <label className="text-sm font-medium">Deskripsi</label>
+                  <label htmlFor="tp-deskripsi" className="text-sm font-medium">
+                    Deskripsi
+                  </label>
                   <textarea
+                    id="tp-deskripsi"
                     value={description}
                     onChange={(e) => setDescription(e.target.value)}
                     disabled={!canEdit}
                     rows={3}
+                    placeholder={canEdit ? "Detail, link, atau catatan penting" : ""}
                     className="w-full disabled:bg-[var(--soft)]"
                   />
                 </div>
 
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div className="space-y-1">
-                    <label className="text-sm font-medium">Ukuran</label>
+                    <label htmlFor="tp-ukuran" className="text-sm font-medium">
+                      Ukuran
+                    </label>
                     <select
+                      id="tp-ukuran"
                       value={size}
                       onChange={(e) =>
                         setSize(e.target.value as "S" | "M" | "L")
@@ -215,15 +264,18 @@ export default function TaskPanel({
                       disabled={!canEdit}
                       className="w-full disabled:bg-[var(--soft)]"
                     >
-                      <option value="S">S (10 XP)</option>
-                      <option value="M">M (25 XP)</option>
-                      <option value="L">L (50 XP)</option>
+                      <option value="S">S, ringan (10 XP)</option>
+                      <option value="M">M, sedang (25 XP)</option>
+                      <option value="L">L, berat (50 XP)</option>
                     </select>
                   </div>
 
                   <div className="space-y-1">
-                    <label className="text-sm font-medium">Deadline</label>
+                    <label htmlFor="tp-deadline" className="text-sm font-medium">
+                      Deadline
+                    </label>
                     <input
+                      id="tp-deadline"
                       type="date"
                       value={dueDate}
                       onChange={(e) => setDueDate(e.target.value)}
@@ -234,44 +286,58 @@ export default function TaskPanel({
                 </div>
 
                 <div className="space-y-1">
-                  <label className="text-sm font-medium">Pemilik</label>
+                  <label htmlFor="tp-pj" className="text-sm font-medium">
+                    Penanggung jawab (PJ)
+                  </label>
                   <select
+                    id="tp-pj"
                     value={assigneeId}
                     onChange={(e) => setAssigneeId(e.target.value)}
                     disabled={!canEdit}
                     className="w-full disabled:bg-[var(--soft)]"
                   >
-                    <option value="">Belum ada pemilik</option>
+                    <option value="">Belum ada PJ</option>
                     {members.map((m) => (
                       <option key={m.id} value={m.id}>
                         {m.displayName}
+                        {m.id === myUserId ? " (kamu)" : ""}
                       </option>
                     ))}
                   </select>
                 </div>
 
                 {saveMsg && (
-                  <p className="text-sm font-medium text-[var(--ok-text)]">
+                  <p role="status" className="text-sm font-medium text-[var(--mute)]">
                     {saveMsg}
                   </p>
                 )}
                 {saveError && (
-                  <p className="text-sm font-medium text-[#a3262f]">
+                  <p role="alert" className="text-sm font-medium text-[#a3262f]">
                     {saveError}
                   </p>
                 )}
 
                 {canEdit ? (
-                  <button
-                    type="submit"
-                    disabled={saving}
-                    className="btn disabled:opacity-50"
-                  >
-                    {saving ? "Menyimpan..." : "Simpan perubahan"}
-                  </button>
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="submit"
+                      disabled={saving}
+                      className="btn disabled:opacity-50"
+                    >
+                      {saving ? "Menyimpan..." : "Simpan perubahan"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={onClose}
+                      className="btn btn-ghost"
+                    >
+                      Batal
+                    </button>
+                  </div>
                 ) : (
                   <p className="text-sm text-[var(--mute)]">
-                    Kamu Pembina, jadi hanya bisa melihat.
+                    Sebagai Pembina, kamu bisa melihat detail tugas ini tapi
+                    tidak bisa mengubahnya.
                   </p>
                 )}
               </form>
@@ -279,55 +345,65 @@ export default function TaskPanel({
               {/* colek */}
               <section className="space-y-3 rounded-xl bg-[var(--soft)] p-4">
                 <h3 className="font-[family-name:var(--font-body)] text-base font-bold">
-                  Colek pemilik
+                  {task.assignee && bisaColek
+                    ? `Colek ${task.assignee.displayName}`
+                    : "Colek PJ"}
                 </h3>
                 {bisaColek ? (
                   <>
                     <p className="text-xs text-[var(--mute)]">
-                      Sudah dicolek {task.nudgesToday} kali hari ini (maksimal 3
-                      per kartu).
+                      Buat ngingetin dengan santai. Tiap kartu bisa dicolek
+                      maksimal 3 kali sehari (hari ini sudah{" "}
+                      {task.nudgesToday} kali).
                     </p>
+                    <label htmlFor="tp-colek" className="sr-only">
+                      Pesan colekan
+                    </label>
                     <input
+                      id="tp-colek"
                       type="text"
                       value={nudgeMessage}
                       onChange={(e) => setNudgeMessage(e.target.value)}
-                      placeholder="Pesan (kosongkan untuk pesan acak)"
+                      placeholder="Tulis pesan singkat, atau kosongkan biar dipilihkan pesan acak"
                       className="w-full text-sm"
+                      maxLength={200}
+                      disabled={jatahHabis}
                     />
                     {nudgeMsg && (
-                      <p className="text-sm font-medium text-[var(--ok-text)]">
+                      <p role="status" className="text-sm font-medium text-[var(--ok-text)]">
                         {nudgeMsg}
                       </p>
                     )}
                     {nudgeError && (
-                      <p className="text-sm font-medium text-[#a3262f]">
+                      <p role="alert" className="text-sm font-medium text-[#a3262f]">
                         {nudgeError}
                       </p>
                     )}
                     <button
                       onClick={handleNudge}
-                      disabled={nudging}
+                      disabled={nudging || jatahHabis}
                       className="btn btn-outline disabled:opacity-50"
                     >
-                      {nudging ? "Mengirim..." : "Colek"}
+                      {nudging
+                        ? "Mengirim..."
+                        : jatahHabis
+                        ? "Jatah colek hari ini habis"
+                        : "Kirim colekan"}
                     </button>
                   </>
                 ) : (
-                  <p className="text-xs text-[var(--mute)]">
-                    Colek hanya untuk kartu yang punya pemilik lain dan belum
-                    beres.
-                  </p>
+                  <p className="text-xs text-[var(--mute)]">{alasanTidakColek}</p>
                 )}
               </section>
 
               {/* riwayat */}
               <section className="space-y-3">
                 <h3 className="font-[family-name:var(--font-body)] text-base font-bold">
-                  Riwayat kartu
+                  Riwayat
                 </h3>
                 {task.history.length === 0 ? (
                   <p className="text-sm text-[var(--mute)]">
-                    Belum ada riwayat.
+                    Belum ada aktivitas di tugas ini.
                   </p>
                 ) : (
                   <ul className="space-y-2">
@@ -342,7 +418,7 @@ export default function TaskPanel({
                             <span className="font-semibold">
                               {ACTION_LABEL[h.action] ?? h.action}
                             </span>
-                            <span className="text-[var(--mute)]">
+                            <span className="shrink-0 text-[var(--mute)]">
                               {formatWaktu(h.createdAt)}
                             </span>
                           </div>

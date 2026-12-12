@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import Logo from "@/components/Logo";
 import { useParams, usePathname, useRouter } from "next/navigation";
@@ -23,6 +23,7 @@ export default function TenantShell({
   const [me, setMe] = useState<MeResponse | null>(null);
   const [notif, setNotif] = useState<NotificationsResponse | null>(null);
   const [bellOpen, setBellOpen] = useState(false);
+  const bellRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!getToken()) {
@@ -61,6 +62,24 @@ export default function TenantShell({
     setBellOpen(false);
   }, [pathname]);
 
+  // tutup dropdown lonceng saat klik di luar atau tekan Esc
+  useEffect(() => {
+    if (!bellOpen) return;
+    function onKlik(e: MouseEvent) {
+      if (bellRef.current && !bellRef.current.contains(e.target as Node))
+        setBellOpen(false);
+    }
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") setBellOpen(false);
+    }
+    document.addEventListener("mousedown", onKlik);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onKlik);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [bellOpen]);
+
   async function tandaiSemua() {
     try {
       await api<void>(`/o/${slug}/notifications/read`, {
@@ -98,7 +117,7 @@ export default function TenantShell({
     { href: `${base}/radar`, label: "Radar" },
     { href: `${base}/log`, label: "Log" },
     { href: `${base}/settings`, label: "Pengaturan" },
-    { href: `${base}/inspector`, label: "Inspector" },
+    { href: `${base}/inspector`, label: "Inspector (demo)" },
   ];
 
   function isActive(href: string) {
@@ -138,7 +157,7 @@ export default function TenantShell({
               else router.push(`/o/${e.target.value}`);
             }}
             aria-label="Pilih organisasi"
-            className="h-10 min-w-0 max-w-[320px] rounded-lg border border-[#c9bcb6] bg-white px-3 text-sm font-medium"
+            className="hidden h-10 min-w-0 max-w-[320px] rounded-lg sm:block border border-[#c9bcb6] bg-white px-3 text-sm font-medium"
           >
             {me?.memberships.map((m) => (
               <option key={m.org.id} value={m.org.slug}>
@@ -149,16 +168,20 @@ export default function TenantShell({
             {me && !me.memberships.some((m) => m.org.slug === slug) && (
               <option value={slug}>{slug}</option>
             )}
-            <option value="__semua">Semua organisasi…</option>
+            <option value="__semua">Lihat semua organisasi…</option>
           </select>
 
           <div className="ml-auto flex items-center gap-3">
             {/* lonceng notifikasi */}
-            <div className="relative">
+            <div className="relative" ref={bellRef}>
               <button
                 onClick={() => setBellOpen((v) => !v)}
                 className="btn btn-outline relative w-10 px-0"
-                aria-label="Notifikasi"
+                aria-label={
+                  unread > 0
+                    ? `Notifikasi, ${unread} belum dibaca`
+                    : "Notifikasi"
+                }
                 aria-expanded={bellOpen}
               >
                 <svg
@@ -177,7 +200,7 @@ export default function TenantShell({
                 </svg>
                 {unread > 0 && (
                   <span className="absolute -right-1.5 -top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-[var(--wine)] px-1 text-xs font-bold text-white">
-                    {unread}
+                    {unread > 9 ? "9+" : unread}
                   </span>
                 )}
               </button>
@@ -191,14 +214,15 @@ export default function TenantShell({
                         onClick={tandaiSemua}
                         className="btn btn-ghost btn-sm"
                       >
-                        Tandai semua dibaca
+                        Tandai sudah dibaca semua
                       </button>
                     )}
                   </div>
 
                   {items.length === 0 ? (
                     <p className="px-1 py-3 text-sm text-[var(--mute)]">
-                      Belum ada notifikasi.
+                      Masih sepi. Kalau ada yang mencolekmu, kabarnya muncul di
+                      sini.
                     </p>
                   ) : (
                     <ul className="max-h-96 space-y-1 overflow-y-auto">
@@ -211,7 +235,10 @@ export default function TenantShell({
                             }`}
                           >
                             <span className="block font-semibold">
-                              {n.from.displayName} mencolek kamu
+                              {n.from.displayName} mencolekmu
+                            </span>
+                            <span className="block text-xs font-medium text-[var(--ink)]">
+                              soal &ldquo;{n.task.title}&rdquo;
                             </span>
                             <span className="block text-[var(--mute)]">
                               {n.message}
@@ -240,13 +267,17 @@ export default function TenantShell({
                 {me?.user.displayName}
               </span>
             </div>
-            <button onClick={handleLogout} className="btn btn-outline">
+            <button
+              onClick={handleLogout}
+              className="btn btn-outline"
+              title="Keluar dari akun"
+            >
               Keluar
             </button>
           </div>
         </div>
 
-        <nav className="flex h-[60px] w-full items-center gap-1 overflow-x-auto px-6 md:px-10">
+        <nav aria-label="Menu organisasi" className="flex h-[60px] w-full items-center gap-1 overflow-x-auto px-6 md:px-10">
           {links.map((l) => (
             <Link
               key={l.href}

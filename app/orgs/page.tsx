@@ -3,16 +3,12 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { api, ApiError, clearToken, getToken } from "@/lib/api";
+import { api, clearToken, getToken } from "@/lib/api";
+import { pesanError, ROLE_LABEL } from "@/lib/helpers";
+import { KotakError, Memuat, Pesan } from "@/components/Status";
 import type { MeResponse } from "@/lib/types";
 import Logo from "@/components/Logo";
 
-const ROLE_LABEL: Record<string, string> = {
-  owner: "Ketua",
-  admin: "BPH",
-  member: "Staf",
-  viewer: "Pembina",
-};
 
 export default function OrgsPage() {
   const router = useRouter();
@@ -25,11 +21,13 @@ export default function OrgsPage() {
   const [joining, setJoining] = useState(false);
 
   async function loadMe() {
+    setLoading(true);
+    setError("");
     try {
       const data = await api<MeResponse>("/auth/me");
       setMe(data);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Terjadi kesalahan.");
+      setError(pesanError(err));
     } finally {
       setLoading(false);
     }
@@ -52,11 +50,11 @@ export default function OrgsPage() {
     try {
       const res = await api<{ org: { slug: string } }>("/orgs/join", {
         method: "POST",
-        body: { code: code.trim() },
+        body: { code: code.trim().toUpperCase() },
       });
       router.push(`/o/${res.org.slug}`);
     } catch (err) {
-      setJoinError(err instanceof ApiError ? err.message : "Terjadi kesalahan.");
+      setJoinError(pesanError(err));
     } finally {
       setJoining(false);
     }
@@ -67,14 +65,13 @@ export default function OrgsPage() {
     router.push("/masuk");
   }
 
-  if (loading)
-    return <main className="p-6 text-[var(--mute)]">Memuat...</main>;
-  if (error) return <main className="p-6 text-[#a3262f]">{error}</main>;
 
   return (
     <main className="min-h-screen">
       <header className="flex h-20 items-center justify-between border-b border-[var(--line)] bg-white px-6 md:px-10">
-        <Logo className="text-4xl" />
+        <Link href="/orgs" className="no-underline" aria-label="Kerjain">
+          <Logo className="text-4xl" />
+        </Link>
         <div className="flex items-center gap-3">
           <span className="hidden text-sm font-medium md:inline">
             {me?.user.displayName}
@@ -86,28 +83,31 @@ export default function OrgsPage() {
       </header>
 
       <div className="mx-auto max-w-2xl space-y-8 px-6 py-10">
+        {loading && <Memuat />}
+        {error && <KotakError pesan={error} onRetry={loadMe} />}
+
+        {me && (
+          <>
         <div className="space-y-1">
-          <h1 className="text-3xl font-extrabold">Pilih organisasi</h1>
+          <h1 className="text-3xl font-extrabold">
+            Halo, {me.user.displayName.split(" ")[0]}!
+          </h1>
           <p className="text-sm text-[var(--mute)]">
-            Halo, {me?.user.displayName}
+            {me.memberships.length > 0
+              ? "Mau buka organisasi yang mana hari ini?"
+              : "Kamu belum gabung ke organisasi mana pun. Yuk mulai dari salah satu cara di bawah."}
           </p>
         </div>
 
-        <section className="space-y-3">
-          {me?.memberships.length === 0 && (
-            <p className="text-sm text-[var(--mute)]">
-              Kamu belum tergabung di organisasi mana pun. Buat baru atau gabung
-              lewat kode undangan.
-            </p>
-          )}
+        <section className="space-y-3" aria-label="Organisasi kamu">
           {me?.memberships.map((m) => (
             <Link
               key={m.org.id}
               href={`/o/${m.org.slug}`}
               className="card flex items-center justify-between gap-3 text-[var(--ink)] no-underline hover:bg-[var(--soft)]"
             >
-              <span className="font-semibold">{m.org.name}</span>
-              <span className="flex items-center gap-2">
+              <span className="min-w-0 truncate font-semibold">{m.org.name}</span>
+              <span className="flex shrink-0 items-center gap-2">
                 <span className="chip">{ROLE_LABEL[m.role]}</span>
                 <span className="chip capitalize">{m.org.plan}</span>
               </span>
@@ -116,38 +116,39 @@ export default function OrgsPage() {
         </section>
 
         <Link href="/orgs/baru" className="btn h-11 w-full no-underline">
-          + Buat organisasi baru
+          + Bikin organisasi baru
         </Link>
 
         <form onSubmit={handleJoin} className="card space-y-3">
           <h2 className="font-[family-name:var(--font-body)] text-lg font-bold">
-            Gabung lewat kode undangan
+            Punya kode undangan?
           </h2>
+          <p className="text-sm text-[var(--mute)]">
+            Minta kodenya ke Ketua atau BPH organisasimu, lalu masukkan di sini.
+          </p>
           <input
             type="text"
             placeholder="Contoh: FESBUD-7Q2K"
             aria-label="Kode undangan"
+            autoCapitalize="characters"
+            autoComplete="off"
+            spellCheck={false}
             value={code}
             onChange={(e) => setCode(e.target.value)}
             className="w-full"
             required
           />
-          {joinError && (
-            <p
-              role="alert"
-              className="rounded-lg border border-[#e7b4b8] bg-[#fbe9ea] px-4 py-2 text-sm font-medium text-[#a3262f]"
-            >
-              {joinError}
-            </p>
-          )}
+          {joinError && <Pesan jenis="error">{joinError}</Pesan>}
           <button
             type="submit"
             disabled={joining}
             className="btn btn-outline w-full disabled:opacity-50"
           >
-            {joining ? "Memproses..." : "Gabung"}
+            {joining ? "Mengecek kode..." : "Gabung"}
           </button>
         </form>
+          </>
+        )}
       </div>
     </main>
   );
