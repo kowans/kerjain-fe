@@ -5,6 +5,7 @@ import { api } from "@/lib/api";
 import { pesanError, toApiError } from "@/lib/helpers";
 import type { GuestLink } from "@/lib/types";
 import { useConfirm } from "@/components/useConfirm";
+import { salinTeks } from "@/lib/clipboard";
 
 // panel kelola link tamu untuk satu board (Ketua dan BPH, paket Kampus)
 export default function GuestLinkPanel({
@@ -92,11 +93,10 @@ export default function GuestLinkPanel({
       : "";
 
   async function salin() {
-    try {
-      await navigator.clipboard.writeText(url);
+    if (await salinTeks(url)) {
       setTersalin(true);
       setTimeout(() => setTersalin(false), 1600);
-    } catch {
+    } else {
       setError("Gagal menyalin, salin manual saja.");
     }
   }

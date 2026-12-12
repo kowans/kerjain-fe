@@ -9,6 +9,7 @@ import { useMe } from "@/lib/useMe";
 import type { Features, Plan, SettingsResponse } from "@/lib/types";
 import TidakDitemukan from "@/components/TidakDitemukan";
 import { useConfirm } from "@/components/useConfirm";
+import { salinTeks } from "@/lib/clipboard";
 
 const FITUR_LABEL: Record<keyof Features, string> = {
   radar: "Workload Radar",
@@ -172,11 +173,9 @@ export default function SettingsPage() {
   async function salinKode(kode: string) {
     setMsg("");
     setActionError("");
-    try {
-      await navigator.clipboard.writeText(kode);
-      setTersalin(true);
-      setTimeout(() => setTersalin(false), 1600);
-    } catch {
+    if (await salinTeks(kode)) {
+      setMsg("Kode undangan disalin.");
+    } else {
       setActionError("Gagal menyalin, salin manual saja.");
     }
   }
